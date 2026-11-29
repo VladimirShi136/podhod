@@ -37,8 +37,10 @@ class CalendarPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const PageHeader(title: 'Календарь', subtitle: 'Оглавление тетради'),
+          const SizedBox(height: kLine),
+          // месяц и год — одна строка тетради, как цифры на «Прогрессе»
           SizedBox(
-            height: 56,
+            height: kLine,
             child: Row(
               children: [
                 _NavButton(
@@ -52,14 +54,13 @@ class CalendarPage extends ConsumerWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () =>
                         ref.read(calendarMonthProvider.notifier).reset(),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
+                    child: Center(
+                      child: LineText(
                         '${monthNames[month.month - 1]} ${month.year}',
                         maxLines: 1,
-                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: AppText.hand(28),
+                        style: AppText.hand(24),
                       ),
                     ),
                   ),
@@ -173,7 +174,9 @@ class _NavButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
-      icon: Icon(icon, size: 30),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 40, height: kLine),
+      icon: Icon(icon, size: 26),
       color: AppColors.ink,
     );
   }
@@ -220,23 +223,26 @@ class _DayCell extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Transform.translate(
-                  offset: const Offset(2, 3),
-                  child: SizedBox.expand(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: fill,
-                        border: Border.all(
-                          color: borderColor,
-                          width: isToday ? 2.5 : 1.6,
-                        ),
+                SizedBox.expand(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: fill,
+                      border: Border.all(
+                        color: borderColor,
+                        width: isToday ? 2.5 : 1.6,
                       ),
                     ),
                   ),
                 ),
                 Text(
                   '${d.day}',
+                  textAlign: TextAlign.center,
+                  // строка ровно по высоте шрифта: цифра встаёт в центр круга
+                  textHeightBehavior: const TextHeightBehavior(
+                    applyHeightToFirstAscent: false,
+                    applyHeightToLastDescent: false,
+                  ),
                   style: AppText.hand(isSelected ? 28 : 24).copyWith(
                     decoration: isSelected ? TextDecoration.underline : null,
                     decorationColor: AppColors.red,

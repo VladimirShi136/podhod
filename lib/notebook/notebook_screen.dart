@@ -76,8 +76,10 @@ class NotebookScreen extends ConsumerStatefulWidget {
 
 class _NotebookScreenState extends ConsumerState<NotebookScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _pos =
-      AnimationController.unbounded(vsync: this, value: 0);
+  late final AnimationController _pos = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
 
   /// Полоска загрузки на обложке и открытие обложки.
   late final AnimationController _load = AnimationController(
@@ -88,11 +90,27 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     vsync: this,
     duration: const Duration(milliseconds: 1600),
   );
+  late final AnimationController _tabsReveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  late final Animation<double> _tabsOpacity = CurvedAnimation(
+    parent: _tabsReveal,
+    curve: Curves.easeOut,
+  );
+  late final Animation<Offset> _tabsSlide = Tween<Offset>(
+    begin: const Offset(0, -0.9),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _tabsReveal, curve: Curves.easeOutCubic));
 
   @override
   void initState() {
     super.initState();
-    if (widget.playIntro) _runIntro();
+    if (widget.playIntro) {
+      _runIntro();
+    } else {
+      _tabsReveal.value = 1;
+    }
   }
 
   /// Обложка «загружается» минимум 1,4 с и ждёт, пока откроется база данных,
@@ -107,7 +125,9 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     } catch (e, s) {
       debugPrint('Ошибка запуска: $e\n$s');
     }
-    if (mounted) _intro.forward();
+    if (!mounted) return;
+    await _intro.forward();
+    if (mounted) _tabsReveal.forward();
   }
 
   // Страницы с бумагой создаются один раз, чтобы не перестраиваться на каждом кадре.
@@ -115,9 +135,15 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     for (final _ in _defs) ScrollController(),
   ];
 
+  final ValueNotifier<double> _bookPullOffset = ValueNotifier(0);
+
   late final List<Widget> _papers = [
     for (var i = 0; i < _defs.length; i++)
-      PaperPage(scrollController: _pageScrolls[i], child: _defs[i].page),
+      PaperPage(
+        scrollController: _pageScrolls[i],
+        onPullOffsetChanged: (offset) => _bookPullOffset.value = offset,
+        child: _defs[i].page,
+      ),
   ];
 
   late final List<BookmarkTab> _tabs = [
@@ -144,6 +170,8 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     _pos.dispose();
     _load.dispose();
     _intro.dispose();
+    _tabsReveal.dispose();
+    _bookPullOffset.dispose();
     for (final controller in _pageScrolls) {
       controller.dispose();
     }
@@ -163,10 +191,11 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     if (distance < 0.001) return;
 
     // Одна страница — ~420 мс, далёкий прыжок чуть дольше.
-    final ms = (distance <= 1
-            ? 120 + 300 * distance
-            : 420 + 220 * math.min(distance - 1, 4))
-        .round();
+    final ms =
+        (distance <= 1
+                ? 120 + 300 * distance
+                : 420 + 220 * math.min(distance - 1, 4))
+            .round();
 
     _pos.animateTo(
       target.toDouble(),
@@ -209,34 +238,58 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
           fit: StackFit.expand,
           children: [
             SafeArea(
-          child: Stack(
-            children: [
-              // Закладки рисуются первыми, то есть ПОД тетрадью:
-              // верхняя часть каждой спрятана, торчит только нижняя.
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: BookmarkBar.height,
-                child: AnimatedBuilder(
-                  animation: _pos,
-                  builder: (context, _) => BookmarkBar(
-                    tabs: _tabs,
-                    activeIndex: _pos.value.round(),
-                    onTap: _animateTo,
+              child: Stack(
+                children: [
+                  // Закладки рисуются первыми, то есть ПОД тетрадью:
+                  // верхняя часть каждой спрятана, торчит только нижняя.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: BookmarkBar.height,
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _bookPullOffset,
+                      builder: (context, pullOffset, child) =>
+                          Transform.translate(
+                            key: const ValueKey('bookmark-pull'),
+                            offset: Offset(0, pullOffset),
+                            child: child,
+                          ),
+                      child: FadeTransition(
+                        key: const ValueKey('bookmark-reveal'),
+                        opacity: _tabsOpacity,
+                        child: SlideTransition(
+                          key: const ValueKey('bookmark-slide'),
+                          position: _tabsSlide,
+                          child: AnimatedBuilder(
+                            animation: _tabsReveal,
+                            child: AnimatedBuilder(
+                              animation: _pos,
+                              builder: (context, _) => BookmarkBar(
+                                tabs: _tabs,
+                                activeIndex: _pos.value.round(),
+                                onTap: _animateTo,
+                              ),
+                            ),
+                            builder: (context, child) => IgnorePointer(
+                              ignoring: !_tabsReveal.isCompleted,
+                              child: child,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  Positioned.fill(
+                    bottom: BookmarkBar.height,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: _buildBook(),
+                    ),
+                  ),
+                ],
               ),
-              Positioned.fill(
-                bottom: BookmarkBar.height,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                  child: _buildBook(),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
             // Обложка поверх всего, открывается при запуске.
             if (widget.playIntro) IntroOverlay(open: _intro, loading: _load),
           ],
@@ -249,44 +302,52 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: _onDragStart,
-          onHorizontalDragUpdate: (d) => _onDragUpdate(d, width),
-          onHorizontalDragEnd: _onDragEnd,
-          // Тень тетради падает на закладки, и видно, что они лежат под ней.
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              borderRadius: _bookRadius,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  offset: Offset(0, 3),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: _bookRadius,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  const ColoredBox(color: Color(0xFFD8D0BE)),
-                  AnimatedBuilder(
-                    animation: _pos,
-                    builder: (context, _) => _buildPages(),
+        return ValueListenableBuilder<double>(
+          valueListenable: _bookPullOffset,
+          builder: (context, pullOffset, child) => Transform.translate(
+            key: const ValueKey('book-pull'),
+            offset: Offset(0, pullOffset),
+            child: child,
+          ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _onDragStart,
+            onHorizontalDragUpdate: (d) => _onDragUpdate(d, width),
+            onHorizontalDragEnd: _onDragEnd,
+            // Тень тетради падает на закладки, и видно, что они лежат под ней.
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                borderRadius: _bookRadius,
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 8,
                   ),
-                  AnimatedBuilder(
-                    animation: _pos,
-                    builder: (context, _) => IgnorePointer(
-                      child: CustomPaint(
-                        painter: SpiralPainter(
-                          scroll: _pageScrolls[_pos.value.round()],
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: _bookRadius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const ColoredBox(color: Color(0xFFD8D0BE)),
+                    AnimatedBuilder(
+                      animation: _pos,
+                      builder: (context, _) => _buildPages(),
+                    ),
+                    AnimatedBuilder(
+                      animation: _pos,
+                      builder: (context, _) => IgnorePointer(
+                        child: CustomPaint(
+                          painter: SpiralPainter(
+                            scroll: _pageScrolls[_pos.value.round()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

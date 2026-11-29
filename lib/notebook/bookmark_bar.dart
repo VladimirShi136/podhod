@@ -64,8 +64,7 @@ class BookmarkBar extends StatelessWidget {
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              for (var i = 0; i < tabs.length; i++)
-                _positionedTab(i, tabWidth),
+              for (var i = 0; i < tabs.length; i++) _positionedTab(i, tabWidth),
             ],
           );
         },
@@ -109,8 +108,12 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = active ? tab.color : Color.lerp(tab.color, Colors.black, 0.22)!;
-    final fg = base.computeLuminance() > 0.45
+    final base = active
+        ? tab.color
+        : Color.lerp(tab.color, Colors.black, 0.22)!;
+    final fg = active
+        ? Colors.black
+        : base.computeLuminance() > 0.45
         ? const Color(0xFF3B2A14)
         : const Color(0xFFF8EFDD);
 

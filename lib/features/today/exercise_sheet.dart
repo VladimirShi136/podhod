@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/notebook_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/input_dialogs.dart';
 import '../../core/widgets/notebook_widgets.dart';
+import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
@@ -20,7 +24,7 @@ Future<void> showExerciseSheet(
   required int entryId,
   required String day,
 }) {
-  return showModalBottomSheet<void>(
+  return showNotebookSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -71,56 +75,52 @@ class ExerciseSheet extends ConsumerWidget {
     final bestStr = bestText(best, kind);
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 8,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 8,
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const RestTimerBar(),
-            Text(details.exercise.name, style: AppText.hand(32)),
-            Text(
+            LineText(details.exercise.name, style: AppText.hand(32)),
+            LineText(
               '${details.exercise.muscleGroup.label} · ${kind.label}',
               style: AppText.body(
                 15,
                 color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: kLine),
             if (last.isNotEmpty)
-              Text(
+              LineText(
                 'Прошлый раз: ${setsSummary(last, kind)}',
                 style: AppText.body(16),
               ),
             if (bestStr != null)
-              Text('Рекорд: $bestStr', style: AppText.body(16)),
-            const SizedBox(height: 10),
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                itemCount: details.sets.length,
-                itemBuilder: (context, index) {
-                  return _SetEditor(
-                    index: index,
-                    set: details.sets[index],
-                    isTime: isTime,
-                    day: day,
-                  );
-                },
+              LineText('Рекорд: $bestStr', style: AppText.body(16)),
+            const SizedBox(height: kLine),
+            for (var index = 0; index < details.sets.length; index++)
+              _SetEditor(
+                index: index,
+                set: details.sets[index],
+                isTime: isTime,
+                day: day,
               ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: kLine),
             Row(
               children: [
                 Expanded(
                   child: NotebookButton(
                     label: '+ подход',
                     onPressed: () {
-                      final lastSet =
-                          details.sets.isEmpty ? null : details.sets.last;
+                      final lastSet = details.sets.isEmpty
+                          ? null
+                          : details.sets.last;
                       repo.addSet(
                         details.entry.id,
                         reps: isTime ? null : (lastSet?.reps ?? 10),
@@ -131,16 +131,20 @@ class ExerciseSheet extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            TextButton.icon(
-              onPressed: () async {
-                final ok = await _confirmRemove(context);
-                if (ok == true) await repo.removeExercise(details.entry.id);
-              },
-              icon: const Icon(Icons.delete_outline, color: AppColors.red),
-              label: Text(
-                'Убрать из тренировки',
-                style: AppText.body(16, color: AppColors.red),
+            SizedBox(
+              height: 2 * kLine,
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final ok = await _confirmRemove(context);
+                    if (ok == true) await repo.removeExercise(details.entry.id);
+                  },
+                  icon: const Icon(Icons.delete_outline, color: AppColors.red),
+                  label: Text(
+                    'Убрать из тренировки',
+                    style: AppText.body(16, color: AppColors.red),
+                  ),
+                ),
               ),
             ),
           ],
@@ -201,7 +205,7 @@ class _SetEditor extends ConsumerWidget {
     }
 
     return SizedBox(
-      height: 52,
+      height: 2 * kLine,
       child: Row(
         children: [
           SetBubble(
@@ -230,10 +234,14 @@ class _SetEditor extends ConsumerWidget {
             },
             child: SizedBox(
               width: 80,
-              child: Text(
-                isTime ? '$value с' : '$value',
-                textAlign: TextAlign.center,
-                style: AppText.hand(32),
+              height: 2 * kLine,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: LineText(
+                  isTime ? '$value с' : '$value',
+                  textAlign: TextAlign.center,
+                  style: AppText.hand(32),
+                ),
               ),
             ),
           ),

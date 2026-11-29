@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/notebook_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
@@ -10,7 +14,7 @@ import 'today_providers.dart';
 
 /// Открывает выбор упражнения для добавления в тренировку дня [day].
 Future<int?> showExercisePicker(BuildContext context, {required String day}) {
-  return showModalBottomSheet<int>(
+  return showNotebookSheet<int>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -68,64 +72,97 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
         16,
         MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Добавить упражнение', style: AppText.hand(30)),
-          const SizedBox(height: 6),
-          TextField(
-            style: AppText.body(18),
-            decoration: const InputDecoration(
-              hintText: 'Поиск',
-              prefixIcon: Icon(Icons.search),
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _chip(
-                  'Все',
-                  _group == null,
-                  () => setState(() => _group = null),
+                LineText('Добавить упражнение', style: AppText.hand(30)),
+                const SizedBox(height: kLine),
+                SizedBox(
+                  height: 2 * kLine,
+                  child: TextField(
+                    style: AppText.body(18),
+                    decoration: const InputDecoration(
+                      hintText: 'Поиск',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
                 ),
-                for (final g in MuscleGroup.values)
-                  _chip(g.label, _group == g, () => setState(() => _group = g)),
+                const SizedBox(height: kLine),
+                SizedBox(
+                  height: 2 * kLine,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _chip(
+                        'Все',
+                        _group == null,
+                        () => setState(() => _group = null),
+                      ),
+                      for (final g in MuscleGroup.values)
+                        _chip(
+                          g.label,
+                          _group == g,
+                          () => setState(() => _group = g),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          Expanded(
-            child: list.when(
-              data: (items) => ListView.builder(
-                itemCount: items.length + 1,
-                itemBuilder: (_, i) {
-                  if (i == items.length) {
-                    return ListTile(
-                      leading: const Icon(Icons.add, color: AppColors.ink),
-                      title: Text('Своё упражнение…', style: AppText.body(18)),
-                      onTap: _addCustom,
-                    );
-                  }
-                  final Exercise e = items[i];
-                  return ListTile(
-                    title: Text(e.name, style: AppText.body(19)),
-                    subtitle: Text(
-                      '${e.muscleGroup.label} · ${e.kind.label}',
-                      style: AppText.body(
-                        14,
-                        color: AppColors.ink.withValues(alpha: 0.65),
+          list.when(
+            data: (items) => SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                if (index == items.length) {
+                  return InkWell(
+                    onTap: _addCustom,
+                    child: SizedBox(
+                      height: 2 * kLine,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.add, color: AppColors.ink),
+                          const SizedBox(width: 8),
+                          LineText('Своё упражнение…', style: AppText.body(18)),
+                        ],
                       ),
                     ),
-                    onTap: () => _add(e.id),
                   );
-                },
+                }
+                final Exercise e = items[index];
+                return InkWell(
+                  onTap: () => _add(e.id),
+                  child: SizedBox(
+                    height: 2 * kLine,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LineText(e.name, style: AppText.body(19)),
+                        LineText(
+                          '${e.muscleGroup.label} · ${e.kind.label}',
+                          style: AppText.body(
+                            14,
+                            color: AppColors.ink.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }, childCount: items.length + 1),
+            ),
+            loading: () => const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 2 * kLine,
+                child: Center(child: CircularProgressIndicator()),
               ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Ошибка: $e')),
+            ),
+            error: (e, _) => SliverToBoxAdapter(
+              child: LineText('Ошибка: $e', style: AppText.body(16)),
             ),
           ),
         ],

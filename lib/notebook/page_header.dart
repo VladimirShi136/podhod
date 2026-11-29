@@ -64,15 +64,24 @@ class PageHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Обычные заголовки стоят на второй линейке; переносимый заголовок
-        // Today начинает с первой строки даты.
+        // Обычные заголовки пропускают одну строку и стоят ровно на линии
+        // (как Today, у которого отступ задан снаружи).
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 2 * kLine),
           child: wrapTitle
               ? titleRow
               : Padding(
-                  padding: const EdgeInsets.only(top: kLine / 2),
-                  child: titleRow,
+                  padding: const EdgeInsets.only(top: kLine),
+                  // строка заголовка ровно в одну линию: кнопка (38 px)
+                  // выступает за неё и не раздвигает тетрадную сетку
+                  child: SizedBox(
+                    height: kLine,
+                    child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      maxHeight: double.infinity,
+                      child: titleRow,
+                    ),
+                  ),
                 ),
         ),
         if (subtitle != null)

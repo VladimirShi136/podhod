@@ -1,0 +1,105 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/widgets/paper_page.dart';
+import 'package:podhod/data/db/database.dart';
+import 'package:podhod/data/providers.dart';
+import 'package:podhod/features/settings/app_settings.dart';
+import 'package:podhod/notebook/book_cover.dart';
+import 'package:podhod/notebook/notebook_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  late AppDatabase db;
+  late SharedPreferences prefs;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+  });
+
+  tearDown(() => db.close());
+
+  testWidgets('закладки появляются после открытия обложки', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen()),
+      ),
+    );
+    await tester.pump();
+
+    var reveal = tester.widget<FadeTransition>(
+      find.byKey(const ValueKey('bookmark-reveal')),
+    );
+    expect(reveal.opacity.value, 0);
+    final slide = tester.widget<SlideTransition>(
+      find.byKey(const ValueKey('bookmark-slide')),
+    );
+    expect(slide.position.value.dy, lessThan(0));
+    expect(find.byType(BookCover), findsOneWidget);
+
+    await tester.pumpAndSettle();
+
+    reveal = tester.widget<FadeTransition>(
+      find.byKey(const ValueKey('bookmark-reveal')),
+    );
+    expect(reveal.opacity.value, 1);
+    final slideAfterOpen = tester.widget<SlideTransition>(
+      find.byKey(const ValueKey('bookmark-slide')),
+    );
+    expect(slideAfterOpen.position.value.dy, 0);
+    expect(find.byType(BookCover), findsNothing);
+  });
+
+  testWidgets('закладки отображаются сразу без обложки', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen(playIntro: false)),
+      ),
+    );
+    await tester.pump();
+
+    final reveal = tester.widget<FadeTransition>(
+      find.byKey(const ValueKey('bookmark-reveal')),
+    );
+    expect(reveal.opacity.value, 1);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PaperPage).last),
+    );
+    await gesture.moveBy(const Offset(0, 60));
+    await tester.pump();
+
+    final bookOffset = tester
+        .widget<Transform>(find.byKey(const ValueKey('book-pull')))
+        .transform
+        .getTranslation()
+        .y;
+    final bookmarkOffset = tester
+        .widget<Transform>(find.byKey(const ValueKey('bookmark-pull')))
+        .transform
+        .getTranslation()
+        .y;
+    expect(bookOffset, greaterThan(0));
+    expect(bookmarkOffset, bookOffset);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+}

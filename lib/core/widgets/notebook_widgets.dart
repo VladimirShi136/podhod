@@ -11,11 +11,15 @@ class NotebookButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.filled = false,
+    this.textColor,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool filled;
+
+  /// Цвет текста; по умолчанию — чернила (или бумага у залитой кнопки).
+  final Color? textColor;
 
   static const _shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.only(
@@ -29,7 +33,7 @@ class NotebookButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = filled ? AppColors.paper : AppColors.ink;
+    final fg = textColor ?? (filled ? AppColors.paper : AppColors.ink);
     // Высота ровно две строки тетради (56 px): кнопка занимает целое число
     // строк, и всё, что ниже, остаётся на линиях.
     return SizedBox(
@@ -79,10 +83,10 @@ class Stamp extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: AppText.body(14, color: AppColors.red).copyWith(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
+          style: AppText.body(
+            14,
+            color: AppColors.red,
+          ).copyWith(fontWeight: FontWeight.bold, letterSpacing: 1),
         ),
       ),
     );
@@ -148,9 +152,7 @@ class HandCheckbox extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       const Positioned.fill(
-                        child: CustomPaint(
-                          painter: _CheckPainter(false),
-                        ),
+                        child: CustomPaint(painter: _CheckPainter(false)),
                       ),
                       Positioned.fill(
                         child: AnimatedOpacity(

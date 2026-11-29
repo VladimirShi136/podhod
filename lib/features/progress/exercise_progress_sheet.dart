@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/notebook_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
+import '../../core/widgets/paper_lines.dart';
 import '../../data/db/enums.dart';
 import 'progress_chart.dart';
 import 'progress_logic.dart';
 import 'progress_providers.dart';
 
 Future<void> showExerciseProgress(BuildContext context, int exerciseId) {
-  return showModalBottomSheet<void>(
+  return showNotebookSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -51,8 +55,9 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
 
     final isTime = ex.kind == ExerciseKind.time;
     final all = ex.points;
-    final shown =
-        all.length > _maxPoints ? all.sublist(all.length - _maxPoints) : all;
+    final shown = all.length > _maxPoints
+        ? all.sublist(all.length - _maxPoints)
+        : all;
     final chartPoints = [
       for (final p in shown)
         ChartPoint(shortDate(p.day), _showTotal ? p.total : p.best),
@@ -66,15 +71,19 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(ex.name, style: AppText.hand(32)),
-            Text(
+            LineText(ex.name, style: AppText.hand(32)),
+            LineText(
               'Рекорд: ${ex.format(ex.bestValue)} · '
               '${formatDayShort(parseDayKey(ex.bestDay))}',
               style: AppText.body(17),
             ),
-            Text('Тренировок с упражнением: ${ex.sessions}',
-                style: AppText.body(15,
-                    color: AppColors.ink.withValues(alpha: 0.7))),
+            LineText(
+              'Тренировок с упражнением: ${ex.sessions}',
+              style: AppText.body(
+                15,
+                color: AppColors.ink.withValues(alpha: 0.7),
+              ),
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -96,21 +105,27 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
             const SizedBox(height: 8),
             ProgressChart(points: chartPoints),
             if (all.length == 1)
-              Text('Пока одна тренировка — график появится после второй.',
-                  style: AppText.body(14,
-                      color: AppColors.ink.withValues(alpha: 0.7))),
+              LineText(
+                'Пока одна тренировка — график появится после второй.',
+                style: AppText.body(
+                  14,
+                  color: AppColors.ink.withValues(alpha: 0.7),
+                ),
+              ),
             const SizedBox(height: 12),
-            Text('Последние тренировки', style: AppText.hand(26)),
+            LineText('Последние тренировки', style: AppText.hand(26)),
             for (final p in recent)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+                padding: EdgeInsets.zero,
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(formatDayShort(parseDayKey(p.day)),
-                          style: AppText.body(17)),
+                      child: LineText(
+                        formatDayShort(parseDayKey(p.day)),
+                        style: AppText.body(17),
+                      ),
                     ),
-                    Text(
+                    LineText(
                       'лучший ${p.best}$unit · всего ${p.total}$unit · '
                       '${p.sets} подх.',
                       style: AppText.body(15),

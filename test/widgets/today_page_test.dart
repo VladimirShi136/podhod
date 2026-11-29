@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:podhod/core/utils/day_key.dart';
+import 'package:podhod/core/widgets/notebook_sheet.dart';
 import 'package:podhod/core/widgets/notebook_widgets.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
@@ -189,9 +190,7 @@ void main() {
     expect(find.text('Есть невыполненные подходы'), findsOneWidget);
   });
 
-  testWidgets('редактор упражнения ограничен по высоте и прокручивается', (
-    tester,
-  ) async {
+  testWidgets('редактор упражнения целиком прокручивается', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -213,23 +212,46 @@ void main() {
 
     final addButton = find.text('+ подход');
     final removeButton = find.text('Убрать из тренировки');
+    final timer = find.text('Секундомер');
+    final startTimer = find.byTooltip('Запустить секундомер');
     expect(addButton, findsOneWidget);
     expect(removeButton, findsOneWidget);
+    expect(timer, findsOneWidget);
+    expect(startTimer, findsOneWidget);
+    final timerTop = tester.getTopLeft(timer).dy;
+    final startTimerTop = tester.getTopLeft(startTimer).dy;
     final addButtonTop = tester.getTopLeft(addButton).dy;
     final removeButtonTop = tester.getTopLeft(removeButton).dy;
-    expect(tester.getRect(removeButton).bottom, lessThan(640));
+    final grid = find.descendant(
+      of: find.descendant(
+        of: bottomSheet,
+        matching: find.byType(NotebookSheetFrame),
+      ),
+      matching: find.byType(CustomPaint),
+    );
+    final gridBeforeScroll = tester.widget<CustomPaint>(grid.first);
 
-    final list = find.byType(ListView).last;
+    final scrollView = find.descendant(
+      of: bottomSheet,
+      matching: find.byType(SingleChildScrollView),
+    );
     final scrollable = tester.state<ScrollableState>(
-      find.byType(Scrollable).last,
+      find.descendant(of: scrollView, matching: find.byType(Scrollable)).first,
     );
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
-    await tester.drag(list, const Offset(0, -400));
+    await tester.drag(scrollView, const Offset(0, -400));
     await tester.pumpAndSettle();
 
     expect(scrollable.position.pixels, greaterThan(0));
-    expect(tester.getTopLeft(addButton).dy, addButtonTop);
-    expect(tester.getTopLeft(removeButton).dy, removeButtonTop);
+    expect(tester.getTopLeft(timer).dy, lessThan(timerTop));
+    expect(tester.getTopLeft(startTimer).dy, lessThan(startTimerTop));
+    expect(tester.getTopLeft(addButton).dy, lessThan(addButtonTop));
+    expect(tester.getTopLeft(removeButton).dy, lessThan(removeButtonTop));
+    final gridAfterScroll = tester.widget<CustomPaint>(grid.first);
+    expect(
+      gridAfterScroll.painter!.shouldRepaint(gridBeforeScroll.painter!),
+      isTrue,
+    );
   });
 
   testWidgets('надпись о завершении прокручивается вместе с содержимым', (

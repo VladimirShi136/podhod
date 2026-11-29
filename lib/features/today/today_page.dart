@@ -106,12 +106,12 @@ class _TodayPageState extends ConsumerState<TodayPage>
             ),
           ),
         ),
+        if (isToday) const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         SliverToBoxAdapter(
           child: isToday
               ? LineText('Сегодня', style: AppText.hand(24))
               : const SizedBox(height: kLine),
         ),
-        if (isToday) const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         if (details != null)
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
@@ -224,8 +224,6 @@ class _TodayPageState extends ConsumerState<TodayPage>
               ],
             ),
           ),
-        if (isToday)
-          const SliverToBoxAdapter(child: RestTimerBar(snapToLines: true)),
         SliverToBoxAdapter(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
@@ -235,6 +233,16 @@ class _TodayPageState extends ConsumerState<TodayPage>
                 const SizedBox.shrink(key: ValueKey('no-main-button')),
           ),
         ),
+        if (isToday)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: RestStopwatchOverlay(),
+              ),
+            ),
+          ),
         if (!isToday)
           SliverToBoxAdapter(
             child: NotebookButton(

@@ -15,6 +15,9 @@ import 'rest_sound.dart';
 import 'sound_player.dart';
 import 'settings_providers.dart';
 
+/// Заголовок раздела: на шаг меньше заголовка страницы (30).
+final _sectionTitle = AppText.hand(23);
+
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 /// Настройки: отдых между подходами, напоминания, экспорт и стирание данных.
@@ -176,11 +179,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             showGear: false,
             showBack: true,
           ),
-          LineText('Отдых между подходами', style: AppText.hand(26)),
+          const SizedBox(height: kLine),
+          LineText('Отдых между подходами', style: _sectionTitle),
           LineSnap(
             minLines: 2,
             child: Wrap(
               spacing: 8,
+              runSpacing: 2 * kLine - 32,
               children: [
                 for (final p in restPresets)
                   ChoiceChip(
@@ -191,12 +196,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     selected: settings.restSeconds == p,
                     selectedColor: AppColors.accent,
                     backgroundColor: AppColors.paper,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: const VisualDensity(vertical: -4),
                     onSelected: (_) => notifier.setRestSeconds(p),
                   ),
               ],
             ),
           ),
-          LineText('Звук таймера', style: AppText.hand(26)),
+          const SizedBox(height: kLine),
+          LineText('Звук таймера', style: _sectionTitle),
           SizedBox(
             height: 2 * kLine,
             child: SwitchListTile(
@@ -256,7 +264,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             label: 'Проверить звук',
             onPressed: () => _testSound(settings.activeRestSound),
           ),
-          LineText('Напоминания', style: AppText.hand(26)),
+          const SizedBox(height: kLine),
+          LineText('Напоминания', style: _sectionTitle),
           SizedBox(
             height: 2 * kLine,
             child: SwitchListTile(
@@ -293,6 +302,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               minLines: 2,
               child: Wrap(
                 spacing: 6,
+                runSpacing: 2 * kLine - 32,
                 children: [
                   for (var d = 1; d <= 7; d++)
                     ChoiceChip(
@@ -303,6 +313,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       selected: settings.reminderWeekdays.contains(d),
                       selectedColor: AppColors.accent,
                       backgroundColor: AppColors.paper,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: const VisualDensity(vertical: -4),
                       onSelected: (_) => notifier.toggleWeekday(d),
                     ),
                 ],
@@ -317,7 +329,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
           ],
-          LineText('Данные', style: AppText.hand(26)),
+          const SizedBox(height: kLine),
+          LineText('Данные', style: _sectionTitle),
           NotebookButton(
             label: 'Резервная копия (JSON)',
             onPressed: _exporting ? null : () => _export(ExportFormat.json),
@@ -332,6 +345,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           SizedBox(
             height: 2 * kLine,
+            width: double.infinity,
             child: TextButton.icon(
               onPressed: _erase,
               icon: const Icon(Icons.delete_outline, color: AppColors.red),

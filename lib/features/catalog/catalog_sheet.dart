@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/notebook_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -6,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
 import '../../core/widgets/notebook_widgets.dart';
+import '../../core/widgets/paper_lines.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
 import '../programs/program_picker.dart';
@@ -19,7 +23,7 @@ Future<void> showCatalog(
   BuildContext context, {
   required VoidCallback onAddedToday,
 }) {
-  return showModalBottomSheet<void>(
+  return showNotebookSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -87,138 +91,190 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
         16,
         MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Каталог упражнений', style: AppText.hand(30)),
-          const SizedBox(height: 6),
-          TextField(
-            style: AppText.body(18),
-            decoration: const InputDecoration(
-              hintText: 'Поиск',
-              prefixIcon: Icon(Icons.search),
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _chip(
-                  'Все',
-                  _group == null,
-                  () => setState(() => _group = null),
+                LineText('Каталог упражнений', style: AppText.hand(30)),
+                const SizedBox(height: kLine),
+                SizedBox(
+                  height: 2 * kLine,
+                  child: TextField(
+                    style: AppText.body(18),
+                    decoration: const InputDecoration(
+                      hintText: 'Поиск',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
                 ),
-                for (final g in MuscleGroup.values)
-                  _chip(g.label, _group == g, () => setState(() => _group = g)),
+                const SizedBox(height: kLine),
+                SizedBox(
+                  height: 2 * kLine,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _chip(
+                        'Все',
+                        _group == null,
+                        () => setState(() => _group = null),
+                      ),
+                      for (final g in MuscleGroup.values)
+                        _chip(
+                          g.label,
+                          _group == g,
+                          () => setState(() => _group = g),
+                        ),
+                    ],
+                  ),
+                ),
+                if (!selecting) ...[
+                  const SizedBox(height: kLine),
+                  LineText(
+                    'Нажмите для описания, удерживайте, чтобы выбрать несколько.',
+                    style: AppText.body(
+                      13,
+                      color: AppColors.ink.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (!selecting)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Нажмите для описания, удерживайте, чтобы выбрать несколько.',
-                style: AppText.body(
-                  13,
-                  color: AppColors.ink.withValues(alpha: 0.6),
-                ),
-              ),
-            ),
-          Expanded(
-            child: list.when(
-              data: (items) => ListView.builder(
-                itemCount: items.length + 1,
-                itemBuilder: (_, i) {
-                  if (i == items.length) {
-                    return ListTile(
-                      leading: const Icon(Icons.add, color: AppColors.ink),
-                      title: Text('Своё упражнение…', style: AppText.body(18)),
-                      onTap: _newCustom,
-                    );
-                  }
-                  final e = items[i];
-                  final checked = _selected.contains(e.id);
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: selecting
-                        ? HandCheckbox(
-                            checked: checked,
-                            onChanged: (_) => _toggle(e.id),
-                          )
-                        : null,
-                    title: Text(e.name, style: AppText.body(19)),
-                    subtitle: Text(
-                      '${e.muscleGroup.label} · ${e.kind.label}'
-                      '${e.isCustom ? ' · своё' : ''}',
-                      style: AppText.body(
-                        14,
-                        color: AppColors.ink.withValues(alpha: 0.65),
+          list.when(
+            data: (items) => SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                if (index == items.length) {
+                  return InkWell(
+                    onTap: _newCustom,
+                    child: SizedBox(
+                      height: 2 * kLine,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.add, color: AppColors.ink),
+                          const SizedBox(width: 8),
+                          LineText('Своё упражнение…', style: AppText.body(18)),
+                        ],
                       ),
                     ),
-                    onLongPress: () => _toggle(e.id),
-                    onTap: () async {
-                      if (selecting) {
-                        _toggle(e.id);
-                        return;
-                      }
-                      final added = await showExerciseInfo(context, e.id);
-                      if (added == true && context.mounted) {
-                        Navigator.of(context).pop();
-                        widget.onAddedToday();
-                      }
-                    },
                   );
-                },
+                }
+                final e = items[index];
+                final checked = _selected.contains(e.id);
+                return InkWell(
+                  onLongPress: () => _toggle(e.id),
+                  onTap: () async {
+                    if (selecting) {
+                      _toggle(e.id);
+                      return;
+                    }
+                    final added = await showExerciseInfo(context, e.id);
+                    if (added == true && context.mounted) {
+                      Navigator.of(context).pop();
+                      widget.onAddedToday();
+                    }
+                  },
+                  child: SizedBox(
+                    height: 2 * kLine,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (selecting)
+                          SizedBox(
+                            width: 32,
+                            height: 2 * kLine,
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: HandCheckbox(
+                                checked: checked,
+                                onChanged: (_) => _toggle(e.id),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              LineText(e.name, style: AppText.body(19)),
+                              LineText(
+                                '${e.muscleGroup.label} · ${e.kind.label}'
+                                '${e.isCustom ? ' · своё' : ''}',
+                                style: AppText.body(
+                                  14,
+                                  color: AppColors.ink.withValues(alpha: 0.65),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }, childCount: items.length + 1),
+            ),
+            loading: () => const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 2 * kLine,
+                child: Center(child: CircularProgressIndicator()),
               ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Ошибка: $e')),
+            ),
+            error: (e, _) => SliverToBoxAdapter(
+              child: LineText('Ошибка: $e', style: AppText.body(16)),
             ),
           ),
           if (selecting)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 8),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Выбрано: ${_selected.length} '
-                            '${plural(_selected.length, 'упражнение', 'упражнения', 'упражнений')}',
-                            style: AppText.body(16),
+            SliverToBoxAdapter(
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: kLine, bottom: kLine),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: 2 * kLine,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: LineText(
+                                'Выбрано: ${_selected.length} '
+                                '${plural(_selected.length, 'упражнение', 'упражнения', 'упражнений')}',
+                                style: AppText.body(16),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => setState(_selected.clear),
+                              child: LineText(
+                                'Сбросить',
+                                style: AppText.body(16),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: NotebookButton(
+                              label: 'В программу',
+                              onPressed: _addSelectedToProgram,
+                            ),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: () => setState(_selected.clear),
-                          child: Text('Сбросить', style: AppText.body(16)),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: NotebookButton(
-                            label: 'В программу',
-                            onPressed: _addSelectedToProgram,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: NotebookButton(
+                              label: 'В сегодня',
+                              filled: true,
+                              onPressed: _addSelectedToday,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: NotebookButton(
-                            label: 'В сегодня',
-                            filled: true,
-                            onPressed: _addSelectedToday,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

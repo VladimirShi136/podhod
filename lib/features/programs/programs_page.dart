@@ -51,6 +51,7 @@ class ProgramsPage extends ConsumerWidget {
                 title: 'Программы',
                 subtitle: 'Сохранённые комплексы',
               ),
+              const SizedBox(height: kLine),
               if (programs == null)
                 const Padding(
                   padding: EdgeInsets.only(top: 40),
@@ -67,9 +68,11 @@ class ProgramsPage extends ConsumerWidget {
               else
                 for (final p in programs)
                   _ProgramRow(details: p, onTap: () => open(p.program.id)),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
+              const SizedBox(height: kLine),
+              NotebookButton(
+                label: '📖 Каталог упражнений',
+                textColor: AppColors.red,
+                onPressed: () {
                   final scope = NotebookScope.of(context);
                   showCatalog(
                     context,
@@ -81,18 +84,7 @@ class ProgramsPage extends ConsumerWidget {
                     },
                   );
                 },
-                child: SizedBox(
-                  height: 56,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '📖 Каталог упражнений',
-                      style: AppText.body(19, color: AppColors.red),
-                    ),
-                  ),
-                ),
               ),
-              const Spacer(),
               NotebookButton(
                 label: '+ Новая программа',
                 filled: true,
@@ -103,8 +95,9 @@ class ProgramsPage extends ConsumerWidget {
                     hint: 'Например, «Понедельник: грудь»',
                   );
                   if (name == null || name.trim().isEmpty) return;
-                  final id =
-                      await ref.read(programRepositoryProvider).create(name);
+                  final id = await ref
+                      .read(programRepositoryProvider)
+                      .create(name);
                   if (context.mounted) open(id);
                 },
               ),
@@ -157,8 +150,9 @@ class ProgramsPage extends ConsumerWidget {
       hint: 'Например, «Фулбоди»',
     );
     if (name == null || name.trim().isEmpty) return;
-    final id =
-        await ref.read(programRepositoryProvider).createFromWorkout(name, today);
+    final id = await ref
+        .read(programRepositoryProvider)
+        .createFromWorkout(name, today);
     if (context.mounted) open(id);
   }
 }
@@ -176,25 +170,33 @@ class _ProgramRow extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
+      // каждая строка названия и описания — одна строка тетради
       child: LineSnap(
         minLines: 2,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: EdgeInsets.zero,
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(details.program.name, style: AppText.body(20)),
-                    Text(
+                    LineText(
+                      details.program.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(20),
+                    ),
+                    LineText(
                       n == 0
                           ? 'пока пусто'
                           : '$n ${plural(n, 'упражнение', 'упражнения', 'упражнений')}: $names',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.body(14,
-                          color: AppColors.ink.withValues(alpha: 0.65)),
+                      style: AppText.body(
+                        14,
+                        color: AppColors.ink.withValues(alpha: 0.65),
+                      ),
                     ),
                   ],
                 ),

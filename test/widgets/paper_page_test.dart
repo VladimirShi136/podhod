@@ -19,8 +19,10 @@ void main() {
       // на 50: первая линия на -10 уехала, следующая на 18
       expect(ruleLineYs(height: 60, scrollOffset: 50), [18, 46]);
       // на ровно целое число строк рисунок повторяется
-      expect(ruleLineYs(height: 100, scrollOffset: 68),
-          ruleLineYs(height: 100, scrollOffset: 40));
+      expect(
+        ruleLineYs(height: 100, scrollOffset: 68),
+        ruleLineYs(height: 100, scrollOffset: 40),
+      );
     });
 
     test('растяжка вниз (отрицательное смещение) сдвигает линии вниз', () {
@@ -39,29 +41,67 @@ void main() {
     final state = tester.state<PaperPageState>(find.byType(PaperPage));
     expect(state.scrollOffset, 0);
 
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -120));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -120),
+    );
     await tester.pump();
     expect(state.scrollOffset, greaterThan(0));
   });
 
-  testWidgets('у верхнего края смещение уходит в минус, линейка следует за ним',
-      (tester) async {
+  testWidgets('у верхнего края весь лист смещается вниз целиком', (
+    tester,
+  ) async {
+    var pullOffset = 0.0;
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: PaperPage(
+          onPullOffsetChanged: (offset) => pullOffset = offset,
           child: SingleChildScrollView(child: SizedBox(height: 2000)),
         ),
       ),
     );
     final state = tester.state<PaperPageState>(find.byType(PaperPage));
 
-    final gesture =
-        await tester.startGesture(tester.getCenter(find.byType(PaperPage)));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PaperPage)),
+    );
     await gesture.moveBy(const Offset(0, 80));
     await tester.pump();
-    expect(state.scrollOffset, lessThan(0));
+    expect(state.scrollOffset, 0);
+    expect(pullOffset, greaterThan(0));
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump();
+    expect(state.scrollOffset, 0);
+    expect(pullOffset, 0);
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump();
+    expect(state.scrollOffset, 0);
     await gesture.up();
     await tester.pumpAndSettle();
     expect(state.scrollOffset, 0);
+    expect(pullOffset, 0);
+  });
+
+  testWidgets('горизонтальное движение не тянет страницу вниз', (tester) async {
+    var pullOffset = 0.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PaperPage(
+          onPullOffsetChanged: (offset) => pullOffset = offset,
+          child: SingleChildScrollView(child: SizedBox(height: 2000)),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PaperPage)),
+    );
+    await gesture.moveBy(const Offset(100, 20));
+    await tester.pump();
+
+    expect(pullOffset, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 }

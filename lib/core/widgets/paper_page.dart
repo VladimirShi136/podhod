@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -15,6 +18,7 @@ class PaperPage extends StatefulWidget {
     super.key,
     required this.child,
     this.scrollController,
+    this.onPullOffsetChanged,
     // Верх 12: первая линия (y = 40) приходится на 28 px от начала содержимого,
     // поэтому блоки высотой кратной 28 лежат ровно между линиями.
     this.padding = const EdgeInsets.fromLTRB(66, 12, 16, 12),
@@ -22,42 +26,139 @@ class PaperPage extends StatefulWidget {
 
   final Widget child;
   final ScrollController? scrollController;
+  final ValueChanged<double>? onPullOffsetChanged;
   final EdgeInsetsGeometry padding;
 
   @override
   State<PaperPage> createState() => PaperPageState();
 }
 
-class PaperPageState extends State<PaperPage> {
+class PaperPageState extends State<PaperPage>
+    with SingleTickerProviderStateMixin {
   ScrollController? _localScroll;
+  late final AnimationController _overscrollReset = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+  double _overscrollOffset = 0;
+  double _overscrollResetFrom = 0;
+  int? _pullPointer;
+  double _pullStartX = 0;
+  double _pullStartY = 0;
+  bool _pullAxisResolved = false;
+  bool _atTop = true;
 
   ScrollController get _scroll =>
       widget.scrollController ?? (_localScroll ??= ScrollController());
 
   /// Насколько содержимое страницы прокручено вверх (для тестов).
   @visibleForTesting
-  double get scrollOffset =>
-      _scroll.positions.length == 1 ? _scroll.offset : 0;
+  double get scrollOffset => _scroll.positions.length == 1 ? _scroll.offset : 0;
+
+  /// Насколько лист смещён вниз как целое при pull-down от верхнего края.
+  @visibleForTesting
+  double get overscrollOffset => _overscrollOffset;
+
+  @override
+  void initState() {
+    super.initState();
+    _overscrollReset.addListener(_updateOverscrollReset);
+  }
+
+  void _updateOverscrollReset() {
+    setState(() {
+      _overscrollOffset = _overscrollResetFrom * (1 - _overscrollReset.value);
+    });
+    widget.onPullOffsetChanged?.call(_overscrollOffset);
+  }
+
+  void _startOverscrollReset() {
+    if (_overscrollOffset <= 0) return;
+    _overscrollResetFrom = _overscrollOffset;
+    _overscrollReset.forward(from: 0);
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis == Axis.vertical) {
+      _atTop = notification.metrics.pixels <= 0.1;
+    }
+    if (notification is ScrollEndNotification &&
+        _pullPointer == null &&
+        _overscrollOffset > 0) {
+      _startOverscrollReset();
+    }
+    return false;
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (_atTop && event.buttons != 0) {
+      _pullPointer = event.pointer;
+      _pullStartX = event.position.dx;
+      _pullStartY = event.position.dy;
+      _pullAxisResolved = false;
+      _overscrollReset.stop();
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (_pullPointer != event.pointer || !_atTop) return;
+    final deltaX = event.position.dx - _pullStartX;
+    final deltaY = event.position.dy - _pullStartY;
+    if (!_pullAxisResolved) {
+      if (math.max(deltaX.abs(), deltaY.abs()) < kTouchSlop) return;
+      if (deltaX.abs() >= deltaY.abs() || deltaY <= 0) {
+        _pullPointer = null;
+        return;
+      }
+      _pullAxisResolved = true;
+    }
+
+    _overscrollReset.stop();
+    setState(() {
+      _overscrollOffset = math.min(120.0, math.max(0.0, deltaY * 0.55));
+    });
+    widget.onPullOffsetChanged?.call(_overscrollOffset);
+  }
+
+  void _onPointerEnd(PointerEvent event) {
+    if (_pullPointer != event.pointer) return;
+    _pullPointer = null;
+    if (_pullAxisResolved) _startOverscrollReset();
+  }
 
   @override
   void dispose() {
+    _overscrollReset.removeListener(_updateOverscrollReset);
+    _overscrollReset.dispose();
     _localScroll?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: SizedBox.expand(
-        child: CustomPaint(
-          painter: PaperPainter(scroll: _scroll),
-          child: PrimaryScrollController(
-            controller: _scroll,
-            // на любой платформе, не только на телефонах
-            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-            child: ScrollConfiguration(
-              behavior: const PaperScrollBehavior(),
-              child: Padding(padding: widget.padding, child: widget.child),
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: Listener(
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerEnd,
+        onPointerCancel: _onPointerEnd,
+        child: RepaintBoundary(
+          child: SizedBox.expand(
+            child: CustomPaint(
+              painter: PaperPainter(scroll: _scroll),
+              child: PrimaryScrollController(
+                controller: _scroll,
+                // на любой платформе, не только на телефонах
+                automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+                child: ScrollConfiguration(
+                  behavior: PaperScrollBehavior(
+                    shouldLockUserOffset: () =>
+                        _pullPointer != null && _pullAxisResolved,
+                  ),
+                  child: Padding(padding: widget.padding, child: widget.child),
+                ),
+              ),
             ),
           ),
         ),
@@ -66,25 +167,58 @@ class PaperPageState extends State<PaperPage> {
   }
 }
 
-/// Прокрутка страницы тетради: у края лист слегка «пружинит» (как на iOS),
-/// а не растягивается. Растяжка Android 12+ тянет только картинку содержимого,
-/// не меняя смещения, поэтому линейка оставалась бы на месте. С пружинной
-/// физикой смещение реально выходит за край, и линейка движется вместе с
-/// текстом.
+/// Содержимое пружинит у нижнего края, но не растягивается вниз у верхнего:
+/// pull-down в этой точке перемещает всю тетрадь, а не только содержимое.
 class PaperScrollBehavior extends MaterialScrollBehavior {
-  const PaperScrollBehavior();
+  const PaperScrollBehavior({this.shouldLockUserOffset});
+
+  final bool Function()? shouldLockUserOffset;
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics();
+      TopClampedBouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+        shouldLockUserOffset: shouldLockUserOffset,
+      );
 
   @override
   Widget buildOverscrollIndicator(
     BuildContext context,
     Widget child,
     ScrollableDetails details,
-  ) =>
-      child;
+  ) => child;
+}
+
+class TopClampedBouncingScrollPhysics extends BouncingScrollPhysics {
+  const TopClampedBouncingScrollPhysics({
+    super.parent,
+    this.shouldLockUserOffset,
+  });
+
+  final bool Function()? shouldLockUserOffset;
+
+  @override
+  TopClampedBouncingScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return TopClampedBouncingScrollPhysics(
+      parent: buildParent(ancestor),
+      shouldLockUserOffset: shouldLockUserOffset,
+    );
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (shouldLockUserOffset?.call() == true) return 0;
+    return super.applyPhysicsToUserOffset(position, offset);
+  }
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    if (value < position.minScrollExtent &&
+        position.pixels >= position.minScrollExtent) {
+      return value - position.minScrollExtent;
+    }
+    return super.applyBoundaryConditions(position, value);
+  }
 }
 
 /// Вертикальные позиции линий в окне высотой [height] при прокрутке

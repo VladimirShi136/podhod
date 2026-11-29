@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/notebook_sheet.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -7,6 +10,7 @@ import '../../core/utils/day_key.dart';
 import '../../core/widgets/day_picker.dart';
 import '../../core/widgets/input_dialogs.dart';
 import '../../core/widgets/notebook_widgets.dart';
+import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/program_repository.dart';
 import 'exercise_chooser.dart';
@@ -19,7 +23,7 @@ Future<void> showProgramSheet(
   required int programId,
   required void Function(String day) onApplied,
 }) {
-  return showModalBottomSheet<void>(
+  return showNotebookSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -65,9 +69,10 @@ class ProgramSheet extends ConsumerWidget {
     final items = details.items;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             GestureDetector(
@@ -85,36 +90,34 @@ class ProgramSheet extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(details.program.name, style: AppText.hand(32)),
+                    child: LineText(
+                      details.program.name,
+                      style: AppText.hand(32),
+                    ),
                   ),
                   const Icon(Icons.edit_outlined, size: 20),
                   const SizedBox(width: 8),
                 ],
               ),
             ),
-            const SizedBox(height: 4),
-            Expanded(
-              child: items.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 12, right: 8),
-                      child: Text(
-                        'В программе пока нет упражнений. Добавьте первое.',
-                        style: AppText.body(17),
-                      ),
-                    )
-                  : ListView(
-                      children: [
-                        for (var i = 0; i < items.length; i++)
-                          _ItemRow(
-                            item: items[i],
-                            isFirst: i == 0,
-                            isLast: i == items.length - 1,
-                          ),
-                      ],
-                    ),
-            ),
+            const SizedBox(height: kLine),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: LineText(
+                  'В программе пока нет упражнений. Добавьте первое.',
+                  style: AppText.body(17),
+                ),
+              )
+            else
+              for (var i = 0; i < items.length; i++)
+                _ItemRow(
+                  item: items[i],
+                  isFirst: i == 0,
+                  isLast: i == items.length - 1,
+                ),
             Padding(
-              padding: const EdgeInsets.only(right: 8, top: 8),
+              padding: const EdgeInsets.only(right: 8, top: kLine),
               child: Column(
                 children: [
                   Row(
@@ -132,7 +135,7 @@ class ProgramSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: kLine),
                   Row(
                     children: [
                       Expanded(
@@ -146,12 +149,21 @@ class ProgramSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  TextButton.icon(
-                    onPressed: () => _confirmDelete(context, ref),
-                    icon: const Icon(Icons.delete_outline,
-                        color: AppColors.red),
-                    label: Text('Удалить программу',
-                        style: AppText.body(16, color: AppColors.red)),
+                  SizedBox(
+                    height: 2 * kLine,
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: () => _confirmDelete(context, ref),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: AppColors.red,
+                        ),
+                        label: LineText(
+                          'Удалить программу',
+                          style: AppText.body(16, color: AppColors.red),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -191,11 +203,9 @@ class ProgramSheet extends ConsumerWidget {
 
     final day = dayKey(date);
     try {
-      await ref.read(programRepositoryProvider).applyToDay(
-            programId,
-            day,
-            ref.read(workoutRepositoryProvider),
-          );
+      await ref
+          .read(programRepositoryProvider)
+          .applyToDay(programId, day, ref.read(workoutRepositoryProvider));
     } catch (e) {
       // Ошибку показываем, а не глотаем: иначе кнопка «ничего не делает».
       if (!context.mounted) return;
@@ -227,8 +237,10 @@ class ProgramSheet extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.paper,
         title: Text('Удалить программу?', style: AppText.hand(28)),
-        content: Text('Уже записанные тренировки не изменятся.',
-            style: AppText.body(17)),
+        content: Text(
+          'Уже записанные тренировки не изменятся.',
+          style: AppText.body(17),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -236,8 +248,10 @@ class ProgramSheet extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child:
-                Text('Удалить', style: AppText.body(18, color: AppColors.red)),
+            child: Text(
+              'Удалить',
+              style: AppText.body(18, color: AppColors.red),
+            ),
           ),
         ],
       ),
@@ -269,12 +283,16 @@ class _ItemRow extends ConsumerWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => _edit(context, repo),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(item.exercise.name, style: AppText.body(19)),
+                    child: LineText(
+                      item.exercise.name,
+                      style: AppText.body(19),
+                    ),
                   ),
                   const SizedBox(width: 6),
-                  Text(item.summary, style: AppText.hand(26)),
+                  LineText(item.summary, style: AppText.hand(26)),
                 ],
               ),
             ),
@@ -320,7 +338,11 @@ class _ItemRow extends ConsumerWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon, required this.enabled, required this.onTap});
+  const _Arrow({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
 
   final IconData icon;
   final bool enabled;
