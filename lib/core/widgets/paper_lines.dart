@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../theme/app_metrics.dart';
+
 /// Шаг линейки тетради, пикселей.
-const double kLine = 28;
+const double kLine = AppMetrics.notebookLine;
 
 /// Текст, каждая строка которого занимает ровно одну строку тетради (28 px),
 /// поэтому он «стоит на линии» и при переносе на вторую строку.

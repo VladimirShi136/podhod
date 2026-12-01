@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_metrics.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/app_icon.dart';
 import 'bookmark_bar.dart';
-import 'spiral_painter.dart';
 
 /// Обложка тетради на весь экран. Показывается при запуске, потом
 /// открывается (поворачивается вокруг левого края), а под ней уже лежит
@@ -27,32 +27,45 @@ class IntroOverlay extends StatelessWidget {
         if (open.value >= 1) return const SizedBox.shrink();
         final t = Curves.easeInOutCubic.transform(open.value);
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            _FlipCover(progress: t, child: BookCover(loading: loading)),
-            // Спираль остаётся на месте («на корешке») и поверх закрытой обложки.
-            SafeArea(
-              child: Stack(
-                children: const [
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    bottom: BookmarkBar.height,
-                    width: 56,
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: SpiralPainter()),
+        // Обложка ровно по размеру тетради: те же отступы, что и у книги
+        // в notebook_screen.dart (SafeArea, снизу место под закладки,
+        // поля 8/8/8/0, те же скругления).
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppMetrics.bookFrameInset,
+              AppMetrics.bookFrameInset,
+              AppMetrics.bookFrameInset,
+              BookmarkBar.height,
+            ),
+            child: _FlipCover(
+              progress: t,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  borderRadius: kBookRadius,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      offset: Offset(0, 3),
+                      blurRadius: 8,
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: kBookRadius,
+                  child: BookCover(loading: loading),
+                ),
               ),
             ),
-          ],
+          ),
         );
       },
     );
   }
 }
+
+/// Скругления тетради (используются и для обложки, и для страниц).
+const kBookRadius = AppMetrics.bookRadius;
 
 /// Поворот обложки вокруг левого края. Знак поворота такой же, как у страниц
 /// в notebook_screen.dart: если поменяете там, поменяйте и здесь.
@@ -97,14 +110,12 @@ class BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context);
-
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF8F6339), Color(0xFF4A301C)],
+          colors: [Color(0xFF6A4528), Color(0xFF2E1D10)],
         ),
       ),
       child: Stack(
@@ -130,66 +141,55 @@ class BookCover extends StatelessWidget {
             ),
           ),
           // тиснёная пунктирная рамка
-          CustomPaint(
+          const CustomPaint(
             painter: _DashedBorderPainter(
-              EdgeInsets.fromLTRB(
-                64,
-                20 + safe.top,
-                20,
-                20 + safe.bottom,
-              ),
+              EdgeInsets.all(AppMetrics.space16),
             ),
           ),
-          // резинка-фиксатор
-          const Positioned(
-            right: 46,
-            top: 0,
-            bottom: 0,
-            width: 22,
-            child: ColoredBox(color: Color(0x8C24170D)),
-          ),
-          // иконка + название ровно по центру экрана
-          // (так же расположен логотип на нативном сплеше)
+          // иконка + название по центру обложки
           _FadeIn(
             child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Transform.rotate(
-                  angle: -0.035,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(42),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x73000000),
-                          offset: Offset(0, 14),
-                          blurRadius: 28,
-                        ),
-                        BoxShadow(color: Color(0x59E8C48A), spreadRadius: 4),
-                      ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.rotate(
+                    angle: -0.035,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(42),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x73000000),
+                            offset: Offset(0, 14),
+                            blurRadius: 28,
+                          ),
+                          BoxShadow(color: Color(0x59E8C48A), spreadRadius: 4),
+                        ],
+                      ),
+                      child: const AppIcon(size: 190, radius: 42),
                     ),
-                    child: const AppIcon(size: 190, radius: 42),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Подход',
-                  style: AppText.hand(62, color: const Color(0xFFF6E7C8))
-                      .copyWith(
-                    shadows: const [
-                      Shadow(color: Color(0x59000000), offset: Offset(0, 2)),
-                    ],
+                  const SizedBox(height: AppMetrics.space18),
+                  Text(
+                    'Подход',
+                    style: AppText.hand(62, color: const Color(0xFFF6E7C8))
+                        .copyWith(
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x59000000),
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'дневник тренировок',
-                  style: AppText.body(17, color: const Color(0xD9E8C48A)),
-                ),
-              ],
+                  const SizedBox(height: AppMetrics.space8),
+                  Text(
+                    'дневник тренировок',
+                    style: AppText.body(17, color: const Color(0xD9E8C48A)),
+                  ),
+                ],
+              ),
             ),
-          ),
           ),
           _FadeIn(
             child: Align(
@@ -283,8 +283,7 @@ class _FadeIn extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 450),
       curve: Curves.easeOut,
-      builder: (context, value, child) =>
-          Opacity(opacity: value, child: child),
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: child,
     );
   }

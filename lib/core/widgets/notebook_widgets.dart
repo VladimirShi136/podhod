@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
-import 'paper_lines.dart';
 
 /// Кнопка с «нарисованными от руки» неровными скруглениями.
 class NotebookButton extends StatelessWidget {
@@ -12,11 +12,15 @@ class NotebookButton extends StatelessWidget {
     required this.onPressed,
     this.filled = false,
     this.textColor,
+    this.borderColor,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool filled;
+  final Color? borderColor;
+  final IconData? icon;
 
   /// Цвет текста; по умолчанию — чернила (или бумага у залитой кнопки).
   final Color? textColor;
@@ -34,27 +38,39 @@ class NotebookButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = textColor ?? (filled ? AppColors.paper : AppColors.ink);
+    final shape = _shape.copyWith(
+      side: BorderSide(color: borderColor ?? AppColors.ink, width: 2.5),
+    );
     // Высота ровно две строки тетради (56 px): кнопка занимает целое число
     // строк, и всё, что ниже, остаётся на линиях.
     return SizedBox(
-      height: 2 * kLine,
+      height: AppMetrics.notebookButtonHeight,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: AppMetrics.space6),
         child: Material(
           color: filled ? AppColors.ink : Colors.transparent,
-          shape: _shape,
+          shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            customBorder: _shape,
+            customBorder: shape,
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body(20, color: fg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppMetrics.space16,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 20, color: fg),
+                        const SizedBox(width: AppMetrics.space8),
+                      ],
+                      Text(label, style: AppText.body(20, color: fg)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -76,7 +92,10 @@ class Stamp extends StatelessWidget {
     return Transform.rotate(
       angle: -0.035,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppMetrics.space6,
+          vertical: AppMetrics.space1,
+        ),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.red, width: 2),
           borderRadius: BorderRadius.circular(4),
@@ -105,7 +124,10 @@ class Sticker extends StatelessWidget {
     return Transform.rotate(
       angle: -0.035,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppMetrics.space8,
+          vertical: AppMetrics.space3,
+        ),
         decoration: const BoxDecoration(
           color: AppColors.sticker,
           boxShadow: [
@@ -141,12 +163,12 @@ class HandCheckbox extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onChanged == null ? null : () => onChanged!(!checked),
       child: SizedBox(
-        width: 32,
-        height: 32,
+        width: AppMetrics.checkboxTapSize,
+        height: AppMetrics.checkboxTapSize,
         child: Center(
           child: SizedBox(
-            width: 24,
-            height: 24,
+            width: AppMetrics.checkboxSize,
+            height: AppMetrics.checkboxSize,
             child: animate
                 ? Stack(
                     clipBehavior: Clip.none,

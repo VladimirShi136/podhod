@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
@@ -86,9 +87,9 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppMetrics.space16,
         0,
-        16,
+        AppMetrics.space16,
         MediaQuery.of(context).viewInsets.bottom,
       ),
       child: CustomScrollView(
@@ -155,7 +156,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                       child: Row(
                         children: [
                           const Icon(Icons.add, color: AppColors.ink),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppMetrics.space8),
                           LineText('Своё упражнение…', style: AppText.body(18)),
                         ],
                       ),
@@ -231,7 +232,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: kLine, bottom: kLine),
+                  padding: const EdgeInsets.symmetric(vertical: kLine),
                   child: Column(
                     children: [
                       SizedBox(
@@ -263,7 +264,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                               onPressed: _addSelectedToProgram,
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppMetrics.space10),
                           Expanded(
                             child: NotebookButton(
                               label: 'В сегодня',
@@ -285,7 +286,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: AppMetrics.space6),
       child: ChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,

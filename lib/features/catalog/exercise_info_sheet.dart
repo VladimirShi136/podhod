@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
@@ -44,7 +45,9 @@ class ExerciseInfoSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(exerciseInfoProvider(exerciseId)).value;
-    if (info == null) return const SizedBox(height: 120);
+    if (info == null) {
+      return const SizedBox(height: AppMetrics.tallPlaceholderHeight);
+    }
 
     final ex = info.exercise;
     final progress = _progressOf(ref, ex.id);
@@ -52,7 +55,12 @@ class ExerciseInfoSheet extends ConsumerWidget {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppMetrics.sheetSideInset,
+          0,
+          AppMetrics.sheetSideInset,
+          AppMetrics.space12,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +147,7 @@ class ExerciseInfoSheet extends ConsumerWidget {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppMetrics.space10),
                 Expanded(
                   child: NotebookButton(
                     label: 'В сегодня',
@@ -281,7 +289,7 @@ class _ChainRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: kCell),
+        constraints: const BoxConstraints(minHeight: AppMetrics.notebookCell),
         child: Row(
           children: [
             SizedBox(

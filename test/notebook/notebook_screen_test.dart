@@ -3,10 +3,12 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/utils/day_key.dart';
 import 'package:podhod/core/widgets/paper_page.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
 import 'package:podhod/features/settings/app_settings.dart';
+import 'package:podhod/features/today/today_providers.dart';
 import 'package:podhod/notebook/book_cover.dart';
 import 'package:podhod/notebook/notebook_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,6 +102,47 @@ void main() {
     expect(bookmarkOffset, bookOffset);
 
     await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('возврат к сегодняшнему дню перелистывает страницу', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen(playIntro: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NotebookScreen)),
+    );
+    final today = dayKey(DateTime.now());
+    container
+        .read(selectedDayProvider.notifier)
+        .select(dayKey(DateTime.now().subtract(const Duration(days: 1))));
+    await tester.pumpAndSettle();
+
+    final returnButton = find.text('Вернуться к сегодняшнему дню');
+    expect(returnButton, findsOneWidget);
+    await tester.ensureVisible(returnButton);
+    await tester.tap(returnButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+
+    final turningPage = tester.widget<Transform>(
+      find.byKey(const ValueKey('day-return-page-flip')),
+    );
+    expect(turningPage.transform.entry(0, 0), lessThan(1));
+    expect(container.read(selectedDayProvider), isNot(today));
+
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(container.read(selectedDayProvider), today);
     await tester.pumpAndSettle();
   });
 }

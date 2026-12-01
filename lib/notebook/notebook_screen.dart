@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_metrics.dart';
 import '../core/widgets/paper_page.dart';
 import '../data/providers.dart';
 import '../features/calendar/calendar_page.dart';
@@ -15,7 +16,6 @@ import 'book_cover.dart';
 import 'bookmark_bar.dart';
 import 'notebook_page_def.dart';
 import 'notebook_scope.dart';
-import 'spiral_painter.dart';
 
 /// Порядок страниц = порядок в тетради. Первые четыре имеют закладки.
 final List<NotebookPageDef> _defs = [
@@ -51,14 +51,7 @@ final List<NotebookPageDef> _defs = [
   ),
 ];
 
-const _bookRadius = BorderRadius.only(
-  topLeft: Radius.circular(6),
-  bottomLeft: Radius.circular(6),
-  topRight: Radius.circular(22),
-  bottomRight: Radius.circular(22),
-);
-
-/// Главный экран: тетрадь со страницами, спиралью и закладками.
+/// Главный экран: тетрадь со страницами и закладками.
 ///
 /// Вся навигация сводится к одному числу [_pos]: 0 — открыта первая страница,
 /// 1 — вторая и т. д. Дробное значение означает «страница в процессе
@@ -79,6 +72,10 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
   late final AnimationController _pos = AnimationController.unbounded(
     vsync: this,
     value: 0,
+  );
+  late final AnimationController _dayFlip = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
   );
 
   /// Полоска загрузки на обложке и открытие обложки.
@@ -168,6 +165,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
   @override
   void dispose() {
     _pos.dispose();
+    _dayFlip.dispose();
     _load.dispose();
     _intro.dispose();
     _tabsReveal.dispose();
@@ -204,6 +202,18 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     );
   }
 
+  void _flipCurrentPage(VoidCallback onTurn) {
+    if (_dayFlip.isAnimating) return;
+    _runCurrentPageFlip(onTurn);
+  }
+
+  Future<void> _runCurrentPageFlip(VoidCallback onTurn) async {
+    await _dayFlip.forward(from: 0);
+    if (!mounted) return;
+    onTurn();
+    await _dayFlip.reverse();
+  }
+
   void _onDragStart(DragStartDetails details) => _pos.stop();
 
   void _onDragUpdate(DragUpdateDetails details, double width) {
@@ -232,6 +242,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     return NotebookScope(
       goTo: _animateTo,
       goBack: () => _animateTo(_returnIndex),
+      flipCurrentPage: _flipCurrentPage,
       child: Scaffold(
         backgroundColor: AppColors.cover,
         body: Stack(
@@ -283,7 +294,12 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
                   Positioned.fill(
                     bottom: BookmarkBar.height,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppMetrics.bookFrameInset,
+                        AppMetrics.bookFrameInset,
+                        AppMetrics.bookFrameInset,
+                        0,
+                      ),
                       child: _buildBook(),
                     ),
                   ),
@@ -317,7 +333,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
             // Тень тетради падает на закладки, и видно, что они лежат под ней.
             child: DecoratedBox(
               decoration: const BoxDecoration(
-                borderRadius: _bookRadius,
+                borderRadius: kBookRadius,
                 boxShadow: [
                   BoxShadow(
                     color: Color(0x66000000),
@@ -327,7 +343,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
                 ],
               ),
               child: ClipRRect(
-                borderRadius: _bookRadius,
+                borderRadius: kBookRadius,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -335,16 +351,6 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
                     AnimatedBuilder(
                       animation: _pos,
                       builder: (context, _) => _buildPages(),
-                    ),
-                    AnimatedBuilder(
-                      animation: _pos,
-                      builder: (context, _) => IgnorePointer(
-                        child: CustomPaint(
-                          painter: SpiralPainter(
-                            scroll: _pageScrolls[_pos.value.round()],
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -370,7 +376,23 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
           progress: (pos - i).clamp(0.0, 1.0).toDouble(),
           offstage: pos - i >= 1.0 || i > top + 1,
           interactive: i == current,
-          child: _papers[i],
+          child: i == 0
+              ? AnimatedBuilder(
+                  animation: _dayFlip,
+                  child: _papers[i],
+                  builder: (context, child) {
+                    final transform = Matrix4.identity()
+                      ..setEntry(3, 2, 0.001)
+                      ..rotateY(_dayFlip.value * math.pi / 2);
+                    return Transform(
+                      key: const ValueKey('day-return-page-flip'),
+                      alignment: Alignment.centerLeft,
+                      transform: transform,
+                      child: child,
+                    );
+                  },
+                )
+              : _papers[i],
         ),
     ];
     return Stack(fit: StackFit.expand, children: children);

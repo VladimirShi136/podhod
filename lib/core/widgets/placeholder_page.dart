@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_metrics.dart';
 import '../../notebook/page_header.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -34,7 +35,7 @@ class PlaceholderPage extends StatelessWidget {
           showGear: !isSettings,
           showBack: isSettings,
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: AppMetrics.notebookLine),
         Text(
           'Страница-заглушка.\nСделаем на этапе $stage.',
           style: AppText.body(20, color: AppColors.ink.withValues(alpha: 0.6)),

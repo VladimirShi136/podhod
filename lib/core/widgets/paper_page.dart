@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/app_metrics.dart';
 import '../theme/app_colors.dart';
 
 /// Страница тетради: бумага, линейка, красное поле, тень у переплёта.
@@ -19,9 +20,13 @@ class PaperPage extends StatefulWidget {
     required this.child,
     this.scrollController,
     this.onPullOffsetChanged,
-    // Верх 12: первая линия (y = 40) приходится на 28 px от начала содержимого,
-    // поэтому блоки высотой кратной 28 лежат ровно между линиями.
-    this.padding = const EdgeInsets.fromLTRB(66, 12, 16, 12),
+    // Сетка начинается через одну строку после верхнего поля содержимого.
+    this.padding = const EdgeInsets.fromLTRB(
+      AppMetrics.pageLeftInset,
+      AppMetrics.pageEdgeInset,
+      AppMetrics.pageEdgeInset,
+      AppMetrics.pageEdgeInset,
+    ),
   });
 
   final Widget child;
@@ -227,8 +232,8 @@ class TopClampedBouncingScrollPhysics extends BouncingScrollPhysics {
 List<double> ruleLineYs({
   required double height,
   required double scrollOffset,
-  double firstLineY = 40,
-  double lineSpacing = 28,
+  double firstLineY = AppMetrics.firstRuleLineY,
+  double lineSpacing = AppMetrics.notebookLine,
 }) {
   final ys = <double>[];
   var y = firstLineY - scrollOffset;
@@ -246,9 +251,9 @@ List<double> ruleLineYs({
 class PaperPainter extends CustomPainter {
   PaperPainter({
     this.scroll,
-    this.lineSpacing = 28,
-    this.firstLineY = 40,
-    this.marginX = 54,
+    this.lineSpacing = AppMetrics.notebookLine,
+    this.firstLineY = AppMetrics.firstRuleLineY,
+    this.marginX = AppMetrics.paperMarginX,
   }) : super(repaint: scroll);
 
   final ScrollController? scroll;

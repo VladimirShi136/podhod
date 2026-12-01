@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_metrics.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/paper_lines.dart';
 import 'notebook_page_def.dart';
@@ -42,7 +43,7 @@ class PageHeader extends StatelessWidget {
         // «назад» стоит там же, где на других страницах шестерёнка
         if (showBack)
           Transform.translate(
-            offset: const Offset(0, -5),
+            offset: const Offset(0, AppMetrics.pageHeaderButtonOffset),
             child: _CircleButton(
               icon: Icons.arrow_back,
               tooltip: 'Назад',
@@ -51,7 +52,7 @@ class PageHeader extends StatelessWidget {
           )
         else if (showGear)
           Transform.translate(
-            offset: const Offset(0, -5),
+            offset: const Offset(0, AppMetrics.pageHeaderButtonOffset),
             child: _CircleButton(
               icon: Icons.settings_outlined,
               tooltip: 'Настройки',
@@ -125,9 +126,13 @@ class _CircleButton extends StatelessWidget {
           customBorder: _shape,
           onTap: onTap,
           child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(icon, size: 22, color: AppColors.ink),
+            width: AppMetrics.pageHeaderButtonSize,
+            height: AppMetrics.pageHeaderButtonSize,
+            child: Icon(
+              icon,
+              size: AppMetrics.pageHeaderButtonIconSize,
+              color: AppColors.ink,
+            ),
           ),
         ),
       ),

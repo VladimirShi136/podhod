@@ -3,11 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/app_metrics.dart';
 import '../theme/app_colors.dart';
 import 'paper_page.dart';
 
 /// Шаг клетки на листе-окне, пикселей.
-const double kCell = 28;
+const double kCell = AppMetrics.notebookCell;
 
 /// Всплывающее снизу окно в виде листа «в клетку», прихваченного скотчем.
 /// Замена [showModalBottomSheet] с теми же основными параметрами;
@@ -177,8 +178,10 @@ class _NotebookSheetFrameState extends State<NotebookSheetFrame>
                   child: CustomPaint(
                     painter: _GridPainter(_scrollOffset),
                     child: Padding(
-                      // место под скотч, как раньше под ручку окна
-                      padding: const EdgeInsets.only(top: 2 * kCell),
+                      // Одна клетка оставлена под скотч.
+                      padding: const EdgeInsets.only(
+                        top: AppMetrics.notebookSheetContentTopInset,
+                      ),
                       child: ScrollConfiguration(
                         behavior: _NotebookSheetScrollBehavior(
                           shouldLockUserOffset: () =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
@@ -66,9 +67,9 @@ class _DialogState extends State<_Dialog> {
               decoration: const InputDecoration(hintText: 'Название'),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppMetrics.space12),
             Wrap(
-              spacing: 6,
+              spacing: AppMetrics.space6,
               children: [
                 for (final g in MuscleGroup.values)
                   ChoiceChip(
@@ -80,9 +81,9 @@ class _DialogState extends State<_Dialog> {
               ],
             ),
             if (!editing) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppMetrics.space8),
               Wrap(
-                spacing: 6,
+                spacing: AppMetrics.space6,
                 children: [
                   for (final k in ExerciseKind.values)
                     ChoiceChip(

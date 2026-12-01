@@ -3,13 +3,17 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/theme/app_colors.dart';
 import 'package:podhod/core/utils/day_key.dart';
 import 'package:podhod/core/widgets/notebook_sheet.dart';
 import 'package:podhod/core/widgets/notebook_widgets.dart';
+import 'package:podhod/core/widgets/paper_lines.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
 import 'package:podhod/data/repositories/workout_repository.dart';
+import 'package:podhod/features/today/rest_timer.dart';
 import 'package:podhod/features/today/today_page.dart';
+import 'package:podhod/features/today/set_bubble.dart';
 import 'package:podhod/notebook/notebook_scope.dart';
 
 void main() {
@@ -27,6 +31,26 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  testWidgets('длинная кнопка подстраивает текст под ширину', (tester) async {
+    const label = 'Вернуться к сегодняшнему дню';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 220,
+            child: NotebookButton(label: label, onPressed: null),
+          ),
+        ),
+      ),
+    );
+
+    final text = find.text(label);
+    expect(text, findsOneWidget);
+    final textRect = tester.getRect(text);
+    final buttonRect = tester.getRect(find.byType(NotebookButton));
+    expect(textRect.width, lessThanOrEqualTo(buttonRect.width - 32));
+  });
 
   Future<int> prepareWorkout({
     required bool completeSets,
@@ -61,6 +85,7 @@ void main() {
           home: NotebookScope(
             goTo: (_) {},
             goBack: () {},
+            flipCurrentPage: (onTurn) => onTurn(),
             child: const Scaffold(body: TodayPage()),
           ),
         ),
@@ -218,6 +243,53 @@ void main() {
     expect(removeButton, findsOneWidget);
     expect(timer, findsOneWidget);
     expect(startTimer, findsOneWidget);
+    final firstSetValue = find.descendant(
+      of: bottomSheet,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is LineText && widget.text == '10',
+      ),
+    );
+    expect(firstSetValue, findsWidgets);
+    final firstSetBubble = find.descendant(
+      of: bottomSheet,
+      matching: find.byType(SetBubble),
+    );
+    expect(
+      (tester.getCenter(firstSetBubble.first).dy -
+              tester.getCenter(firstSetValue.first).dy)
+          .abs(),
+      lessThan(1),
+    );
+    final removeNotebookButton = find.ancestor(
+      of: removeButton,
+      matching: find.byType(NotebookButton),
+    );
+    final addNotebookButton = find.ancestor(
+      of: addButton,
+      matching: find.byType(NotebookButton),
+    );
+    final removeShape =
+        tester
+                .widget<Material>(
+                  find.descendant(
+                    of: removeNotebookButton,
+                    matching: find.byType(Material),
+                  ),
+                )
+                .shape!
+            as RoundedRectangleBorder;
+    final addShape =
+        tester
+                .widget<Material>(
+                  find.descendant(
+                    of: addNotebookButton,
+                    matching: find.byType(Material),
+                  ),
+                )
+                .shape!
+            as RoundedRectangleBorder;
+    expect(removeShape.side.color, AppColors.red);
+    expect(removeShape.borderRadius, addShape.borderRadius);
     final timerTop = tester.getTopLeft(timer).dy;
     final startTimerTop = tester.getTopLeft(startTimer).dy;
     final addButtonTop = tester.getTopLeft(addButton).dy;
@@ -234,6 +306,11 @@ void main() {
     final scrollView = find.descendant(
       of: bottomSheet,
       matching: find.byType(SingleChildScrollView),
+    );
+    expect(
+      tester.getTopLeft(find.byType(RestTimerBar)).dy -
+          tester.getTopLeft(scrollView).dy,
+      kLine,
     );
     final scrollable = tester.state<ScrollableState>(
       find.descendant(of: scrollView, matching: find.byType(Scrollable)).first,

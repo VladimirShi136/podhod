@@ -1,23 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/theme/app_metrics.dart';
 import 'package:podhod/core/widgets/paper_page.dart';
 
 void main() {
+  test('default paper page padding is centralized and keeps the left margin', () {
+    const page = PaperPage(child: SizedBox());
+    expect(
+      page.padding,
+      const EdgeInsets.fromLTRB(
+        AppMetrics.pageLeftInset,
+        AppMetrics.pageEdgeInset,
+        AppMetrics.pageEdgeInset,
+        AppMetrics.pageEdgeInset,
+      ),
+    );
+  });
+
   group('ruleLineYs', () {
-    test('без прокрутки линии как раньше: с 40 пикселей через 28', () {
+    test('без прокрутки линии начинаются от поля страницы', () {
       final ys = ruleLineYs(height: 140, scrollOffset: 0);
-      expect(ys, [40, 68, 96, 124]);
+      expect(ys, [36, 64, 92, 120]);
     });
 
     test('при прокрутке линии едут вверх вместе с содержимым', () {
-      expect(ruleLineYs(height: 100, scrollOffset: 10), [30, 58, 86]);
+      expect(ruleLineYs(height: 100, scrollOffset: 10), [26, 54, 82]);
     });
 
     test('линия, ушедшая за верхний край, заменяется следующей', () {
-      // на 40 пикселей вверх первая линия на нуле, дальше через 28
-      expect(ruleLineYs(height: 60, scrollOffset: 40), [0, 28, 56]);
-      // на 50: первая линия на -10 уехала, следующая на 18
-      expect(ruleLineYs(height: 60, scrollOffset: 50), [18, 46]);
+      // На 40 пикселей вверх первая линия уехала за край.
+      expect(ruleLineYs(height: 60, scrollOffset: 40), [24, 52]);
+      // На 50 следующая линия находится на 14 пикселях.
+      expect(ruleLineYs(height: 60, scrollOffset: 50), [14, 42]);
       // на ровно целое число строк рисунок повторяется
       expect(
         ruleLineYs(height: 100, scrollOffset: 68),
@@ -26,7 +40,7 @@ void main() {
     });
 
     test('растяжка вниз (отрицательное смещение) сдвигает линии вниз', () {
-      expect(ruleLineYs(height: 100, scrollOffset: -10), [50, 78]);
+      expect(ruleLineYs(height: 100, scrollOffset: -10), [46, 74]);
     });
   });
 

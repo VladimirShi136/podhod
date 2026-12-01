@@ -1,10 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/theme/app_metrics.dart';
 import 'package:podhod/core/widgets/notebook_sheet.dart';
 import 'package:podhod/features/today/rest_timer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {
+  testWidgets('окно оставляет одну клетку над содержимым под скотч', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NotebookSheetFrame(
+            child: SingleChildScrollView(child: SizedBox(height: 1000)),
+          ),
+        ),
+      ),
+    );
+
+    final padding = tester.widget<Padding>(
+      find
+          .descendant(
+            of: find.byType(NotebookSheetFrame),
+            matching: find.byType(Padding),
+          )
+          .first,
+    );
+    expect(
+      padding.padding,
+      const EdgeInsets.only(top: AppMetrics.notebookSheetContentTopInset),
+    );
+  });
+
   testWidgets('клетка окна прокручивается вместе с содержимым', (tester) async {
     final scrollController = ScrollController();
     addTearDown(scrollController.dispose);

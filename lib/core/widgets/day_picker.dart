@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/calendar/calendar_logic.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
 
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -37,9 +38,17 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
 
     return Dialog(
       backgroundColor: AppColors.paper,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppMetrics.dialogHorizontalInset,
+        vertical: AppMetrics.dialogVerticalInset,
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        padding: const EdgeInsets.fromLTRB(
+          AppMetrics.space8,
+          AppMetrics.space12,
+          AppMetrics.space8,
+          AppMetrics.space8,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -49,7 +58,10 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
                   tooltip: 'Предыдущий месяц',
                   onPressed: () =>
                       setState(() => _month = addMonths(_month, -1)),
-                  icon: const Icon(Icons.chevron_left, size: 30),
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    size: AppMetrics.datePickerNavigationIconSize,
+                  ),
                   color: AppColors.ink,
                 ),
                 Expanded(
@@ -63,7 +75,10 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
                   tooltip: 'Следующий месяц',
                   onPressed: () =>
                       setState(() => _month = addMonths(_month, 1)),
-                  icon: const Icon(Icons.chevron_right, size: 30),
+                  icon: const Icon(
+                    Icons.chevron_right,
+                    size: AppMetrics.datePickerNavigationIconSize,
+                  ),
                   color: AppColors.ink,
                 ),
               ],
@@ -84,7 +99,7 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
             ),
             for (var row = 0; row < cells.length ~/ 7; row++)
               SizedBox(
-                height: 44,
+                height: AppMetrics.datePickerRowHeight,
                 child: Row(
                   children: [
                     for (var col = 0; col < 7; col++)
@@ -92,7 +107,7 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
                   ],
                 ),
               ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppMetrics.space4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -122,8 +137,8 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
       onTap: () => Navigator.of(context).pop(d),
       child: Center(
         child: Container(
-          width: 36,
-          height: 36,
+          width: AppMetrics.datePickerDaySize,
+          height: AppMetrics.datePickerDaySize,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,

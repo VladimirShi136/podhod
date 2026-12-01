@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
@@ -38,93 +39,105 @@ class CalendarPage extends ConsumerWidget {
         children: [
           const PageHeader(title: 'Календарь', subtitle: 'Оглавление тетради'),
           const SizedBox(height: kLine),
-          // месяц и год — одна строка тетради, как цифры на «Прогрессе»
-          SizedBox(
-            height: kLine,
-            child: Row(
-              children: [
-                _NavButton(
-                  icon: Icons.chevron_left,
-                  tooltip: 'Предыдущий месяц',
-                  onTap: () =>
-                      ref.read(calendarMonthProvider.notifier).shift(-1),
-                ),
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () =>
-                        ref.read(calendarMonthProvider.notifier).reset(),
-                    child: Center(
-                      child: LineText(
-                        '${monthNames[month.month - 1]} ${month.year}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: AppText.hand(24),
-                      ),
-                    ),
-                  ),
-                ),
-                _NavButton(
-                  icon: Icons.chevron_right,
-                  tooltip: 'Следующий месяц',
-                  onTap: () =>
-                      ref.read(calendarMonthProvider.notifier).shift(1),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.only(
+              right: AppMetrics.calendarTrailingInset,
             ),
-          ),
-          SizedBox(
-            height: kLine,
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final w in _weekdayLabels)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        w,
-                        style: AppText.body(
-                          14,
-                          color: AppColors.ink.withValues(alpha: 0.6),
+                // месяц и год — одна строка тетради, как цифры на «Прогрессе»
+                SizedBox(
+                  height: kLine,
+                  child: Row(
+                    children: [
+                      _NavButton(
+                        icon: Icons.chevron_left,
+                        tooltip: 'Предыдущий месяц',
+                        onTap: () =>
+                            ref.read(calendarMonthProvider.notifier).shift(-1),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              ref.read(calendarMonthProvider.notifier).reset(),
+                          child: Center(
+                            child: LineText(
+                              '${monthNames[month.month - 1]} ${month.year}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppText.hand(24),
+                            ),
+                          ),
                         ),
                       ),
+                      _NavButton(
+                        icon: Icons.chevron_right,
+                        tooltip: 'Следующий месяц',
+                        onTap: () =>
+                            ref.read(calendarMonthProvider.notifier).shift(1),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: kLine,
+                  child: Row(
+                    children: [
+                      for (final w in _weekdayLabels)
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              w,
+                              style: AppText.body(
+                                14,
+                                color: AppColors.ink.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                for (var row = 0; row < cells.length ~/ 7; row++)
+                  SizedBox(
+                    height: 2 * kLine,
+                    child: Row(
+                      children: [
+                        for (var col = 0; col < 7; col++)
+                          Expanded(
+                            child: _DayCell(
+                              date: cells[row * 7 + col],
+                              hasWorkout:
+                                  cells[row * 7 + col] != null &&
+                                  workoutDays.contains(
+                                    dayKey(cells[row * 7 + col]!),
+                                  ),
+                              isDone:
+                                  cells[row * 7 + col] != null &&
+                                  done.contains(dayKey(cells[row * 7 + col]!)),
+                              isToday:
+                                  cells[row * 7 + col] != null &&
+                                  dayKey(cells[row * 7 + col]!) == todayKey,
+                              isSelected:
+                                  cells[row * 7 + col] != null &&
+                                  dayKey(cells[row * 7 + col]!) == selected,
+                              onTap: (d) {
+                                ref
+                                    .read(selectedDayProvider.notifier)
+                                    .select(dayKey(d));
+                                NotebookScope.of(context).goTo(0);
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                   ),
               ],
             ),
           ),
-          for (var row = 0; row < cells.length ~/ 7; row++)
-            SizedBox(
-              height: 2 * kLine,
-              child: Row(
-                children: [
-                  for (var col = 0; col < 7; col++)
-                    Expanded(
-                      child: _DayCell(
-                        date: cells[row * 7 + col],
-                        hasWorkout:
-                            cells[row * 7 + col] != null &&
-                            workoutDays.contains(dayKey(cells[row * 7 + col]!)),
-                        isDone:
-                            cells[row * 7 + col] != null &&
-                            done.contains(dayKey(cells[row * 7 + col]!)),
-                        isToday:
-                            cells[row * 7 + col] != null &&
-                            dayKey(cells[row * 7 + col]!) == todayKey,
-                        isSelected:
-                            cells[row * 7 + col] != null &&
-                            dayKey(cells[row * 7 + col]!) == selected,
-                        onTap: (d) {
-                          ref
-                              .read(selectedDayProvider.notifier)
-                              .select(dayKey(d));
-                          NotebookScope.of(context).goTo(0);
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
           LineText(
             count == 0
                 ? 'В этом месяце тренировок пока нет'
@@ -138,7 +151,7 @@ class CalendarPage extends ConsumerWidget {
             ),
           // легенда: каждая её строка — одна строка тетради
           const Wrap(
-            spacing: 14,
+            spacing: AppMetrics.space14,
             runSpacing: 0,
             children: [
               _Legend(color: AppColors.accent, text: 'выполнено'),
@@ -175,7 +188,10 @@ class _NavButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 40, height: kLine),
+      constraints: const BoxConstraints.tightFor(
+        width: AppMetrics.calendarNavButtonSize,
+        height: kLine,
+      ),
       icon: Icon(icon, size: 26),
       color: AppColors.ink,
     );
@@ -210,45 +226,70 @@ class _DayCell extends StatelessWidget {
         : hasWorkout
         ? AppColors.ink
         : Colors.transparent;
+    final number = '${d.day}';
+    final numberStyle = AppText.hand(isSelected ? 28 : 24);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onTap(d),
       child: Center(
         child: Transform.translate(
-          offset: const Offset(0, -12),
+          offset: const Offset(0, AppMetrics.calendarDayVerticalOffset),
           child: SizedBox(
-            width: 40,
-            height: 40,
+            width: AppMetrics.calendarDaySize,
+            height: AppMetrics.calendarDaySize,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                SizedBox.expand(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: fill,
-                      border: Border.all(
-                        color: borderColor,
-                        width: isToday ? 2.5 : 1.6,
+                Transform.translate(
+                  offset: const Offset(AppMetrics.calendarMarkerOffset, 0),
+                  child: SizedBox.expand(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: fill,
+                        border: Border.all(
+                          color: borderColor,
+                          width: isToday ? 2.5 : 1.6,
+                        ),
                       ),
                     ),
                   ),
                 ),
                 Text(
-                  '${d.day}',
+                  number,
                   textAlign: TextAlign.center,
                   // строка ровно по высоте шрифта: цифра встаёт в центр круга
                   textHeightBehavior: const TextHeightBehavior(
                     applyHeightToFirstAscent: false,
                     applyHeightToLastDescent: false,
                   ),
-                  style: AppText.hand(isSelected ? 28 : 24).copyWith(
-                    decoration: isSelected ? TextDecoration.underline : null,
-                    decorationColor: AppColors.red,
-                    decorationThickness: 2,
-                  ),
+                  style: numberStyle,
                 ),
+                if (isSelected)
+                  ExcludeSemantics(
+                    child: Transform.translate(
+                      offset: const Offset(
+                        AppMetrics.calendarUnderlineOffset,
+                        0,
+                      ),
+                      child: Text(
+                        number,
+                        textAlign: TextAlign.center,
+                        textHeightBehavior: const TextHeightBehavior(
+                          applyHeightToFirstAscent: false,
+                          applyHeightToLastDescent: false,
+                        ),
+                        style: numberStyle.copyWith(
+                          color: Colors.transparent,
+                          decoration: TextDecoration.underline,
+                          decorationColor: AppColors.red,
+                          decorationThickness:
+                              AppMetrics.calendarUnderlineThickness,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -300,7 +341,7 @@ class _Legend extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppMetrics.space6),
           Text(text, style: AppText.body(14)),
         ],
       ),

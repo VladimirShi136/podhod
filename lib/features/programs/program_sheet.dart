@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/widgets/day_picker.dart';
@@ -62,7 +63,7 @@ class ProgramSheet extends ConsumerWidget {
           Navigator.of(context).pop();
         }
       });
-      return const SizedBox(height: 80);
+      return const SizedBox(height: AppMetrics.shortPlaceholderHeight);
     }
 
     final repo = ref.read(programRepositoryProvider);
@@ -70,7 +71,12 @@ class ProgramSheet extends ConsumerWidget {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppMetrics.sheetSideInset,
+          0,
+          AppMetrics.space12,
+          AppMetrics.space12,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,14 +102,14 @@ class ProgramSheet extends ConsumerWidget {
                     ),
                   ),
                   const Icon(Icons.edit_outlined, size: 20),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppMetrics.space8),
                 ],
               ),
             ),
             const SizedBox(height: kLine),
             if (items.isEmpty)
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: AppMetrics.space8),
                 child: LineText(
                   'В программе пока нет упражнений. Добавьте первое.',
                   style: AppText.body(17),
@@ -117,7 +123,10 @@ class ProgramSheet extends ConsumerWidget {
                   isLast: i == items.length - 1,
                 ),
             Padding(
-              padding: const EdgeInsets.only(right: 8, top: kLine),
+              padding: const EdgeInsets.only(
+                right: AppMetrics.space8,
+                top: kLine,
+              ),
               child: Column(
                 children: [
                   Row(
@@ -275,7 +284,9 @@ class _ItemRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(programRepositoryProvider);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: const BoxConstraints(
+        minHeight: AppMetrics.notebookButtonHeight,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -291,7 +302,7 @@ class _ItemRow extends ConsumerWidget {
                       style: AppText.body(19),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppMetrics.space6),
                   LineText(item.summary, style: AppText.hand(26)),
                 ],
               ),

@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
@@ -42,9 +43,9 @@ class _ChooserState extends ConsumerState<_Chooser> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppMetrics.space16,
         0,
-        16,
+        AppMetrics.space16,
         MediaQuery.of(context).viewInsets.bottom,
       ),
       child: CustomScrollView(
@@ -133,7 +134,7 @@ class _ChooserState extends ConsumerState<_Chooser> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: AppMetrics.space6),
       child: ChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,

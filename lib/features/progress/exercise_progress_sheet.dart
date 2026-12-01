@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
@@ -51,7 +52,9 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
         if (e.exerciseId == widget.exerciseId) ex = e;
       }
     }
-    if (ex == null) return const SizedBox(height: 120);
+    if (ex == null) {
+      return const SizedBox(height: AppMetrics.tallPlaceholderHeight);
+    }
 
     final isTime = ex.kind == ExerciseKind.time;
     final all = ex.points;
@@ -67,7 +70,12 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppMetrics.sheetSideInset,
+          0,
+          AppMetrics.sheetSideInset,
+          AppMetrics.sheetBottomInset,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -84,9 +92,9 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                 color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppMetrics.space10),
             Wrap(
-              spacing: 8,
+              spacing: AppMetrics.space8,
               children: [
                 ChoiceChip(
                   label: Text('Лучший подход', style: AppText.body(15)),
@@ -102,7 +110,7 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppMetrics.space8),
             ProgressChart(points: chartPoints),
             if (all.length == 1)
               LineText(
@@ -112,7 +120,7 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                   color: AppColors.ink.withValues(alpha: 0.7),
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppMetrics.space12),
             LineText('Последние тренировки', style: AppText.hand(26)),
             for (final p in recent)
               Padding(

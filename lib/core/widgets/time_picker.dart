@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
 
 /// Выбор времени суток в стиле тетради. Возвращает минуты от полуночи
@@ -67,7 +68,9 @@ class _TimeDialogState extends State<_TimeDialog> {
             () => setState(() => _hour = (_hour + 23) % 24),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppMetrics.space8,
+            ),
             child: Text(':', style: AppText.hand(56)),
           ),
           _column(

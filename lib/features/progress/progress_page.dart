@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
@@ -35,7 +36,7 @@ class ProgressPage extends ConsumerWidget {
           ),
           if (data == null)
             const Padding(
-              padding: EdgeInsets.only(top: 40),
+              padding: EdgeInsets.only(top: AppMetrics.loadingTopInset),
               child: Center(child: CircularProgressIndicator()),
             )
           else if (data.isEmpty)
@@ -171,7 +172,7 @@ class _RecordRow extends StatelessWidget {
                         ),
                       ),
                       if (fresh) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppMetrics.space6),
                         const Stamp('РЕКОРД'),
                       ],
                     ],
@@ -179,7 +180,7 @@ class _RecordRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppMetrics.space8),
             LineText(
               progress.format(progress.bestValue),
               style: AppText.hand(28),

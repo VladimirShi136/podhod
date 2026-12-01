@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/input_dialogs.dart';
 import '../../core/widgets/notebook_widgets.dart';
@@ -60,7 +61,7 @@ class ExerciseSheet extends ConsumerWidget {
           Navigator.of(context).pop();
         }
       });
-      return const SizedBox(height: 80);
+      return const SizedBox(height: AppMetrics.shortPlaceholderHeight);
     }
 
     final repo = ref.read(workoutRepositoryProvider);
@@ -77,15 +78,16 @@ class ExerciseSheet extends ConsumerWidget {
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
+          AppMetrics.sheetSideInset,
           0,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 8,
+          AppMetrics.sheetSideInset,
+          MediaQuery.of(context).viewInsets.bottom + AppMetrics.space8,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: kLine),
             const RestTimerBar(),
             LineText(details.exercise.name, style: AppText.hand(32)),
             LineText(
@@ -95,7 +97,6 @@ class ExerciseSheet extends ConsumerWidget {
                 color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-            const SizedBox(height: kLine),
             if (last.isNotEmpty)
               LineText(
                 'Прошлый раз: ${setsSummary(last, kind)}',
@@ -131,21 +132,24 @@ class ExerciseSheet extends ConsumerWidget {
                 ),
               ],
             ),
-            SizedBox(
-              height: 2 * kLine,
-              child: Center(
-                child: TextButton.icon(
-                  onPressed: () async {
-                    final ok = await _confirmRemove(context);
-                    if (ok == true) await repo.removeExercise(details.entry.id);
-                  },
-                  icon: const Icon(Icons.delete_outline, color: AppColors.red),
-                  label: Text(
-                    'Убрать из тренировки',
-                    style: AppText.body(16, color: AppColors.red),
+            const SizedBox(height: kLine),
+            Row(
+              children: [
+                Expanded(
+                  child: NotebookButton(
+                    label: 'Убрать из тренировки',
+                    icon: Icons.delete_outline,
+                    textColor: AppColors.red,
+                    borderColor: AppColors.red,
+                    onPressed: () async {
+                      final ok = await _confirmRemove(context);
+                      if (ok == true) {
+                        await repo.removeExercise(details.entry.id);
+                      }
+                    },
                   ),
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -235,8 +239,7 @@ class _SetEditor extends ConsumerWidget {
             child: SizedBox(
               width: 80,
               height: 2 * kLine,
-              child: Align(
-                alignment: Alignment.topCenter,
+              child: Center(
                 child: LineText(
                   isTime ? '$value с' : '$value',
                   textAlign: TextAlign.center,

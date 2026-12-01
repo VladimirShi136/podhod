@@ -5,6 +5,7 @@ import '../../core/widgets/notebook_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
@@ -67,9 +68,9 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppMetrics.space16,
         0,
-        16,
+        AppMetrics.space16,
         MediaQuery.of(context).viewInsets.bottom,
       ),
       child: CustomScrollView(
@@ -126,7 +127,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                       child: Row(
                         children: [
                           const Icon(Icons.add, color: AppColors.ink),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppMetrics.space8),
                           LineText('Своё упражнение…', style: AppText.body(18)),
                         ],
                       ),
@@ -172,7 +173,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: AppMetrics.space6),
       child: ChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,
@@ -227,9 +228,9 @@ class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
               decoration: const InputDecoration(hintText: 'Название'),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppMetrics.space12),
             Wrap(
-              spacing: 6,
+              spacing: AppMetrics.space6,
               children: [
                 for (final g in MuscleGroup.values)
                   ChoiceChip(
@@ -240,9 +241,9 @@ class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppMetrics.space8),
             Wrap(
-              spacing: 6,
+              spacing: AppMetrics.space6,
               children: [
                 for (final k in ExerciseKind.values)
                   ChoiceChip(

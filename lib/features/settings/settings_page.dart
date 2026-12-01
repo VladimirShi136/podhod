@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
@@ -184,8 +185,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           LineSnap(
             minLines: 2,
             child: Wrap(
-              spacing: 8,
-              runSpacing: 2 * kLine - 32,
+              spacing: AppMetrics.space8,
+              runSpacing: 2 * kLine - AppMetrics.space32,
               children: [
                 for (final p in restPresets)
                   ChoiceChip(
@@ -197,7 +198,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     selectedColor: AppColors.accent,
                     backgroundColor: AppColors.paper,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: const VisualDensity(vertical: -4),
+                    visualDensity: const VisualDensity(
+                      vertical: AppMetrics.compactVisualDensity,
+                    ),
                     onSelected: (_) => notifier.setRestSeconds(p),
                   ),
               ],
@@ -250,7 +253,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               : Icons.radio_button_unchecked,
                           color: AppColors.ink,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppMetrics.space10),
                         Expanded(
                           child: Text(sound.label, style: AppText.body(18)),
                         ),
@@ -301,8 +304,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             LineSnap(
               minLines: 2,
               child: Wrap(
-                spacing: 6,
-                runSpacing: 2 * kLine - 32,
+                spacing: AppMetrics.space6,
+                runSpacing: 2 * kLine - AppMetrics.space32,
                 children: [
                   for (var d = 1; d <= 7; d++)
                     ChoiceChip(
@@ -314,7 +317,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       selectedColor: AppColors.accent,
                       backgroundColor: AppColors.paper,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: const VisualDensity(vertical: -4),
+                      visualDensity: const VisualDensity(
+                        vertical: AppMetrics.compactVisualDensity,
+                      ),
                       onSelected: (_) => notifier.toggleWeekday(d),
                     ),
                 ],

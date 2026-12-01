@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/models.dart';
 import '../../notebook/page_header.dart';
+import '../../notebook/notebook_scope.dart';
 import 'exercise_picker_sheet.dart';
 import 'exercise_row.dart';
 import 'exercise_sheet.dart';
@@ -86,11 +88,13 @@ class _TodayPageState extends ConsumerState<TodayPage>
                   ),
                 ),
                 if (isToday && streak > 0) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppMetrics.space8),
                   Align(
                     alignment: Alignment.centerRight,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
+                      constraints: const BoxConstraints(
+                        maxWidth: AppMetrics.todayStreakMaxWidth,
+                      ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
@@ -236,7 +240,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
         if (isToday)
           const SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(right: 12),
+              padding: EdgeInsets.only(right: AppMetrics.space12),
               child: Align(
                 alignment: Alignment.centerRight,
                 child: RestStopwatchOverlay(),
@@ -248,8 +252,9 @@ class _TodayPageState extends ConsumerState<TodayPage>
             child: NotebookButton(
               label: 'Вернуться к сегодняшнему дню',
               filled: details != null && !details.isEmpty,
-              onPressed: () =>
-                  ref.read(selectedDayProvider.notifier).select(todayKey),
+              onPressed: () => NotebookScope.of(context).flipCurrentPage(
+                () => ref.read(selectedDayProvider.notifier).select(todayKey),
+              ),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: kLine)),
@@ -319,7 +324,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
         height: 2 * kLine,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: AppMetrics.space4),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -329,7 +334,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                     'Тренировка завершена',
                     style: AppText.hand(30, color: AppColors.red),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppMetrics.space4),
                   const Icon(
                     Icons.check_rounded,
                     color: AppColors.red,
@@ -444,7 +449,7 @@ class _MoodRow extends StatelessWidget {
       child: Row(
         children: [
           LineText('Самочувствие', style: AppText.body(16)),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppMetrics.space6),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -457,7 +462,9 @@ class _MoodRow extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onChanged(mood == i + 1 ? null : i + 1),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppMetrics.space4,
+                        ),
                         child: Opacity(
                           opacity: mood == null || mood == i + 1 ? 1 : 0.3,
                           child: Text(

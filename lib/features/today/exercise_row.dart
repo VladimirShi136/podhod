@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
@@ -46,7 +47,7 @@ class ExerciseRow extends ConsumerWidget {
             animate: true,
             onChanged: (v) => repo.setExerciseDone(entry.id, v),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppMetrics.space6),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -110,7 +111,7 @@ class ExerciseRow extends ConsumerWidget {
                               ),
                             ),
                             if (record) ...[
-                              const SizedBox(width: 6),
+                              const SizedBox(width: AppMetrics.space6),
                               const Stamp('РЕКОРД'),
                             ],
                           ],
@@ -118,11 +119,15 @@ class ExerciseRow extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppMetrics.space6),
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.only(
+                      right: AppMetrics.space4,
+                    ),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 92),
+                      constraints: const BoxConstraints(
+                        maxWidth: AppMetrics.exerciseSummaryMaxWidth,
+                      ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,

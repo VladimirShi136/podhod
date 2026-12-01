@@ -7,6 +7,7 @@ class NotebookScope extends InheritedWidget {
     super.key,
     required this.goTo,
     required this.goBack,
+    required this.flipCurrentPage,
     required super.child,
   });
 
@@ -15,6 +16,9 @@ class NotebookScope extends InheritedWidget {
 
   /// Вернуться на страницу, с которой открыли настройки.
   final VoidCallback goBack;
+
+  /// Перелистнуть текущий лист и вызвать [onTurn] в момент поворота ребром.
+  final void Function(VoidCallback onTurn) flipCurrentPage;
 
   static NotebookScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<NotebookScope>();

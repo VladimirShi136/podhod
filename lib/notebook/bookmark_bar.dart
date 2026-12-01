@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_metrics.dart';
 import '../core/theme/app_theme.dart';
 
 class BookmarkTab {
@@ -37,20 +38,20 @@ class BookmarkBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   /// Сколько торчит активная / неактивная закладка.
-  static const double peekActive = 54;
-  static const double peekInactive = 42;
+  static const double peekActive = AppMetrics.bookmarkActivePeek;
+  static const double peekInactive = AppMetrics.bookmarkInactivePeek;
 
   /// Зазор между самой длинной закладкой и нижним краем экрана.
-  static const double bottomGap = 6;
+  static const double bottomGap = AppMetrics.bookmarkBottomGap;
 
   /// Часть закладки, спрятанная под тетрадью.
-  static const double hiddenPart = 24;
+  static const double hiddenPart = AppMetrics.bookmarkHiddenPart;
 
   /// Высота, которую виджет занимает на экране.
-  static const double height = peekActive + bottomGap;
+  static const double height = AppMetrics.bookmarkBarHeight;
 
-  static const double _sidePadding = 14;
-  static const double _tabGap = 3;
+  static const double _sidePadding = AppMetrics.bookmarkSidePadding;
+  static const double _tabGap = AppMetrics.bookmarkTabGap;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +149,7 @@ class _TabButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(tab.icon, size: active ? 22 : 18, color: fg),
-            const SizedBox(height: 1),
+            const SizedBox(height: AppMetrics.bookmarkContentGap),
             Text(
               tab.label,
               maxLines: 1,

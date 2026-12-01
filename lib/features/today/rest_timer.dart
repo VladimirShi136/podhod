@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/widgets/paper_lines.dart';
@@ -297,7 +298,7 @@ class _RestStopwatchOverlayState extends ConsumerState<RestStopwatchOverlay> {
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppMetrics.space4),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -307,13 +308,13 @@ class _RestStopwatchOverlayState extends ConsumerState<RestStopwatchOverlay> {
                   tooltip: 'Минус 15 секунд',
                   onTap: () => notifier.adjust(-15),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppMetrics.space6),
                 _InkCircleButton(
                   label: '+15',
                   tooltip: 'Плюс 15 секунд',
                   onTap: () => notifier.adjust(15),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppMetrics.space6),
               ],
               _InkCircleButton(
                 icon: Icons.close,
@@ -380,7 +381,7 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Transform.translate(
-              offset: const Offset(0, -8),
+              offset: const Offset(0, AppMetrics.restTimerVerticalOffset),
               child: GestureDetector(
                 onLongPress: () => pickRestDefault(context, ref),
                 child: _Stopwatch(
@@ -393,7 +394,7 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppMetrics.space12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,7 +419,7 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
               ),
             ),
             Transform.translate(
-              offset: const Offset(0, -8),
+              offset: const Offset(0, AppMetrics.restTimerVerticalOffset),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -429,13 +430,13 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
                         tooltip: 'Минус 15 секунд',
                         onTap: () => notifier.adjust(-15),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppMetrics.space6),
                       _InkCircleButton(
                         label: '+15',
                         tooltip: 'Плюс 15 секунд',
                         onTap: () => notifier.adjust(15),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppMetrics.space6),
                     ],
                     _InkCircleButton(
                       icon: Icons.close,
@@ -461,7 +462,7 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
                         });
                       },
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppMetrics.space6),
                     _InkCircleButton(
                       icon: Icons.refresh,
                       tooltip: 'Сбросить секундомер',
@@ -491,15 +492,20 @@ Future<void> pickRestDefault(BuildContext context, WidgetRef ref) async {
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppMetrics.sheetSideInset,
+          0,
+          AppMetrics.sheetSideInset,
+          AppMetrics.sheetBottomInset,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             LineText('Отдых между подходами', style: AppText.hand(30)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppMetrics.space8),
             Wrap(
-              spacing: 8,
+              spacing: AppMetrics.space8,
               children: [
                 for (final p in restPresets)
                   ChoiceChip(
