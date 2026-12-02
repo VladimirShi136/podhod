@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+const int kTodayPage = 0;
+const int kCalendarPage = 1;
+
 /// Индекс страницы настроек: она последняя в тетради и не имеет закладки.
 const int kSettingsPage = 4;
 

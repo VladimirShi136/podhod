@@ -33,6 +33,14 @@ String formatDayTitle(DateTime date) =>
 String formatDayShort(DateTime date) =>
     '${date.day} ${_monthsGenitive[date.month - 1]}';
 
+/// «02.12.26».
+String formatDayNumeric(DateTime date) {
+  final day = date.day.toString().padLeft(2, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final year = (date.year % 100).toString().padLeft(2, '0');
+  return '$day.$month.$year';
+}
+
 /// «09:05»
 String formatTime(DateTime time) {
   final h = time.hour.toString().padLeft(2, '0');

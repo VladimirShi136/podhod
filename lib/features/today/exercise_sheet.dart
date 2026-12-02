@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/day_key.dart';
 import '../../core/widgets/input_dialogs.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
@@ -14,18 +15,19 @@ import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/models.dart';
+import '../../data/repositories/workout_repository.dart';
 import 'rest_timer.dart';
 import 'set_bubble.dart';
 import 'sets_format.dart';
 import 'today_providers.dart';
 
 /// Открывает редактор подходов упражнения.
-Future<void> showExerciseSheet(
+Future<int?> showExerciseSheet(
   BuildContext context, {
   required int entryId,
   required String day,
 }) {
-  return showNotebookSheet<void>(
+  return showNotebookSheet<int>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.paper,
@@ -33,6 +35,41 @@ Future<void> showExerciseSheet(
     builder: (_) => FractionallySizedBox(
       heightFactor: 0.9,
       child: ExerciseSheet(entryId: entryId, day: day),
+    ),
+  );
+}
+
+Future<bool?> confirmExerciseRemoval(
+  BuildContext context, {
+  bool resetsWorkout = false,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.paper,
+      title: Text(
+        resetsWorkout ? 'Сбросить тренировку?' : 'Убрать упражнение?',
+        style: AppText.hand(28),
+      ),
+      content: Text(
+        resetsWorkout
+            ? 'Это последнее упражнение. Время начала и завершения будут сброшены.'
+            : 'Все подходы будут удалены.',
+        style: AppText.body(17),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text('Отмена', style: AppText.body(18)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(
+            resetsWorkout ? 'Убрать и сбросить' : 'Убрать',
+            style: AppText.body(18, color: AppColors.red),
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -53,7 +90,8 @@ class ExerciseSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final details = _find(ref.watch(workoutDayProvider).value);
+    final workoutDetails = ref.watch(workoutDayProvider).value;
+    final details = _find(workoutDetails);
     if (details == null) {
       // упражнение удалено: закрываем лист
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,6 +105,9 @@ class ExerciseSheet extends ConsumerWidget {
     final repo = ref.read(workoutRepositoryProvider);
     final kind = details.exercise.kind;
     final isTime = kind == ExerciseKind.time;
+    final isToday = day == dayKey(DateTime.now());
+    final workoutStartedAt = workoutDetails?.workout.startedAt;
+    final canAddSet = details.sets.length < WorkoutRepository.maxSetCount;
     final last =
         ref.watch(lastSetsProvider((details.exercise.id, day))).value ??
         const <WorkoutSet>[];
@@ -76,110 +117,121 @@ class ExerciseSheet extends ConsumerWidget {
     final bestStr = bestText(best, kind);
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppMetrics.sheetSideInset,
-          0,
-          AppMetrics.sheetSideInset,
-          MediaQuery.of(context).viewInsets.bottom + AppMetrics.space8,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: kLine),
-            const RestTimerBar(),
-            LineText(details.exercise.name, style: AppText.hand(32)),
-            LineText(
-              '${details.exercise.muscleGroup.label} · ${kind.label}',
-              style: AppText.body(
-                15,
-                color: AppColors.ink.withValues(alpha: 0.7),
+      child: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppMetrics.sheetSideInset,
+                0,
+                AppMetrics.sheetSideInset,
+                AppMetrics.space8,
               ),
-            ),
-            if (last.isNotEmpty)
-              LineText(
-                'Прошлый раз: ${setsSummary(last, kind)}',
-                style: AppText.body(16),
-              ),
-            if (bestStr != null)
-              LineText('Рекорд: $bestStr', style: AppText.body(16)),
-            const SizedBox(height: kLine),
-            for (var index = 0; index < details.sets.length; index++)
-              _SetEditor(
-                index: index,
-                set: details.sets[index],
-                isTime: isTime,
-                day: day,
-              ),
-            const SizedBox(height: kLine),
-            Row(
-              children: [
-                Expanded(
-                  child: NotebookButton(
-                    label: '+ подход',
-                    onPressed: () {
-                      final lastSet = details.sets.isEmpty
-                          ? null
-                          : details.sets.last;
-                      repo.addSet(
-                        details.entry.id,
-                        reps: isTime ? null : (lastSet?.reps ?? 10),
-                        seconds: isTime ? (lastSet?.seconds ?? 30) : null,
-                      );
-                    },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isToday) ...[
+                    const SizedBox(height: kLine),
+                    const RestTimerBar(),
+                  ],
+                  LineText(details.exercise.name, style: AppText.hand(32)),
+                  LineText(
+                    '${details.exercise.muscleGroup.label} · ${kind.label}',
+                    style: AppText.body(
+                      15,
+                      color: AppColors.ink.withValues(alpha: 0.7),
+                    ),
                   ),
-                ),
-              ],
+                  if (last.isNotEmpty)
+                    LineText(
+                      'Прошлый раз: ${setsSummary(last, kind)}',
+                      style: AppText.body(16),
+                    ),
+                  if (bestStr != null)
+                    LineText('Рекорд: $bestStr', style: AppText.body(16)),
+                  const SizedBox(height: kLine),
+                  for (var index = 0; index < details.sets.length; index++)
+                    _SetEditor(
+                      index: index,
+                      set: details.sets[index],
+                      isTime: isTime,
+                      day: day,
+                      workoutStartedAt: workoutStartedAt,
+                    ),
+                  const SizedBox(height: kLine),
+                ],
+              ),
             ),
-            const SizedBox(height: kLine),
-            Row(
-              children: [
-                Expanded(
-                  child: NotebookButton(
-                    label: 'Убрать из тренировки',
-                    icon: Icons.delete_outline,
-                    textColor: AppColors.red,
-                    borderColor: AppColors.red,
-                    onPressed: () async {
-                      final ok = await _confirmRemove(context);
-                      if (ok == true) {
-                        await repo.removeExercise(details.entry.id);
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<bool?> _confirmRemove(BuildContext context) {
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
-        title: Text('Убрать упражнение?', style: AppText.hand(28)),
-        content: Text('Все подходы будут удалены.', style: AppText.body(17)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Отмена', style: AppText.body(18)),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'Убрать',
-              style: AppText.body(18, color: AppColors.red),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppMetrics.sheetSideInset,
+              0,
+              AppMetrics.sheetSideInset,
+              MediaQuery.of(context).viewInsets.bottom + AppMetrics.space8,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: NotebookButton(
+                        label: canAddSet
+                            ? '+ подход'
+                            : 'Максимум ${WorkoutRepository.maxSetCount} подходов',
+                        onPressed: canAddSet
+                            ? () {
+                                final lastSet = details.sets.isEmpty
+                                    ? null
+                                    : details.sets.last;
+                                repo.addSet(
+                                  details.entry.id,
+                                  reps: isTime
+                                      ? null
+                                      : (lastSet?.reps ?? 10),
+                                  seconds: isTime
+                                      ? (lastSet?.seconds ?? 30)
+                                      : null,
+                                );
+                              }
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: NotebookButton(
+                        label: 'Убрать из тренировки',
+                        icon: Icons.delete_outline,
+                        textColor: AppColors.red,
+                        borderColor: AppColors.red,
+                        onPressed: () async {
+                          final ok = await confirmExerciseRemoval(
+                            context,
+                            resetsWorkout:
+                                isToday &&
+                                workoutStartedAt != null &&
+                                workoutDetails!.exercises.length == 1,
+                          );
+                          if (ok == true && context.mounted) {
+                            Navigator.of(context).pop(details.entry.id);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
 }
 
 class _SetEditor extends ConsumerWidget {
@@ -188,18 +240,23 @@ class _SetEditor extends ConsumerWidget {
     required this.set,
     required this.isTime,
     required this.day,
+    required this.workoutStartedAt,
   });
 
   final int index;
   final WorkoutSet set;
   final bool isTime;
   final String day;
+  final DateTime? workoutStartedAt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(workoutRepositoryProvider);
     final value = (isTime ? set.seconds : set.reps) ?? (isTime ? 30 : 10);
     final step = isTime ? 5 : 1;
+    final canToggleSet =
+        WorkoutRepository.canToggleSetForWorkout(day, workoutStartedAt) ||
+        set.done;
 
     Future<void> save(int v) {
       final clamped = v < 1 ? 1 : v;
@@ -216,7 +273,15 @@ class _SetEditor extends ConsumerWidget {
             number: index + 1,
             done: set.done,
             size: 28,
-            onTap: () => toggleSetWithRest(ref, set, day),
+            enabled: canToggleSet,
+            onTap: canToggleSet
+                ? () => toggleSetWithRest(
+                    ref,
+                    set,
+                    day,
+                    workoutStartedAt: workoutStartedAt,
+                  )
+                : null,
           ),
           const Spacer(),
           IconButton(

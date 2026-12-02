@@ -37,4 +37,8 @@ void main() {
     expect(formatDayTitle(DateTime(2026, 11, 15)), 'Воскресенье,\n15 ноября');
     expect(formatTime(DateTime(2026, 1, 1, 9, 5)), '09:05');
   });
+
+  test('formatDayNumeric', () {
+    expect(formatDayNumeric(DateTime(2026, 1, 2)), '02.01.26');
+  });
 }

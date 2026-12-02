@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:podhod/core/utils/day_key.dart';
+import 'package:podhod/core/utils/date_format.dart';
 import 'package:podhod/core/widgets/paper_page.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
 import 'package:podhod/features/settings/app_settings.dart';
 import 'package:podhod/features/today/today_providers.dart';
 import 'package:podhod/notebook/book_cover.dart';
+import 'package:podhod/notebook/bookmark_bar.dart';
 import 'package:podhod/notebook/notebook_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -144,5 +146,41 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(container.read(selectedDayProvider), today);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('закладка Today показывает дату выбранного дня', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen(playIntro: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NotebookScreen)),
+    );
+    final selectedDate = DateTime.now().subtract(const Duration(days: 1));
+    container.read(selectedDayProvider.notifier).select(dayKey(selectedDate));
+    await tester.pumpAndSettle();
+
+    final todayTab = find.descendant(
+      of: find.byType(BookmarkBar),
+      matching: find.text(formatDayNumeric(selectedDate)),
+    );
+    expect(todayTab, findsOneWidget);
+
+    container.read(selectedDayProvider.notifier).select(dayKey(DateTime.now()));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BookmarkBar),
+        matching: find.text('Сегодня'),
+      ),
+      findsOneWidget,
+    );
   });
 }

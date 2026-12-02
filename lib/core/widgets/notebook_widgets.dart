@@ -14,6 +14,7 @@ class NotebookButton extends StatelessWidget {
     this.textColor,
     this.borderColor,
     this.icon,
+    this.animateLabel = false,
   });
 
   final String label;
@@ -21,6 +22,7 @@ class NotebookButton extends StatelessWidget {
   final bool filled;
   final Color? borderColor;
   final IconData? icon;
+  final bool animateLabel;
 
   /// Цвет текста; по умолчанию — чернила (или бумага у залитой кнопки).
   final Color? textColor;
@@ -41,6 +43,21 @@ class NotebookButton extends StatelessWidget {
     final shape = _shape.copyWith(
       side: BorderSide(color: borderColor ?? AppColors.ink, width: 2.5),
     );
+    final labelText = Text(
+      label,
+      key: animateLabel ? ValueKey(label) : null,
+      style: AppText.body(20, color: fg),
+    );
+    final labelWidget = animateLabel
+        ? AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: labelText,
+          )
+        : labelText;
     // Высота ровно две строки тетради (56 px): кнопка занимает целое число
     // строк, и всё, что ниже, остаётся на линиях.
     return SizedBox(
@@ -68,7 +85,7 @@ class NotebookButton extends StatelessWidget {
                         Icon(icon, size: 20, color: fg),
                         const SizedBox(width: AppMetrics.space8),
                       ],
-                      Text(label, style: AppText.body(20, color: fg)),
+                      labelWidget,
                     ],
                   ),
                 ),

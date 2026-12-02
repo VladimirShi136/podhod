@@ -29,6 +29,7 @@ class CalendarPage extends ConsumerWidget {
     final done = activeDays.toSet();
     final selected = ref.watch(selectedDayProvider);
     final todayKey = dayKey(DateTime.now());
+    final missedDays = missedWorkoutDays(workoutDays, activeDays, todayKey);
     final cells = monthCells(month);
     final count = activeInMonth(activeDays, month);
     final streak = ref.watch(streakProvider);
@@ -118,6 +119,11 @@ class CalendarPage extends ConsumerWidget {
                               isDone:
                                   cells[row * 7 + col] != null &&
                                   done.contains(dayKey(cells[row * 7 + col]!)),
+                              isMissed:
+                                  cells[row * 7 + col] != null &&
+                                  missedDays.contains(
+                                    dayKey(cells[row * 7 + col]!),
+                                  ),
                               isToday:
                                   cells[row * 7 + col] != null &&
                                   dayKey(cells[row * 7 + col]!) == todayKey,
@@ -156,9 +162,10 @@ class CalendarPage extends ConsumerWidget {
             children: [
               _Legend(color: AppColors.accent, text: 'выполнено'),
               _Legend(color: null, text: 'запланировано'),
-              _Legend(color: AppColors.red, text: 'сегодня', ring: true),
+              _Legend(color: AppColors.red, text: 'пропущено'),
+              _Legend(color: AppColors.green, text: 'сегодня', ring: true),
               _Legend(
-                color: AppColors.red,
+                color: AppColors.green,
                 text: 'открыт на «Сегодня»',
                 underline: true,
               ),
@@ -203,6 +210,7 @@ class _DayCell extends StatelessWidget {
     required this.date,
     required this.hasWorkout,
     required this.isDone,
+    required this.isMissed,
     required this.isToday,
     required this.isSelected,
     required this.onTap,
@@ -211,6 +219,7 @@ class _DayCell extends StatelessWidget {
   final DateTime? date;
   final bool hasWorkout;
   final bool isDone;
+  final bool isMissed;
   final bool isToday;
   final bool isSelected;
   final ValueChanged<DateTime> onTap;
@@ -220,9 +229,13 @@ class _DayCell extends StatelessWidget {
     final d = date;
     if (d == null) return const SizedBox.shrink();
 
-    final Color? fill = isDone ? AppColors.accent : null;
-    final Color borderColor = isToday
+    final Color? fill = isMissed
         ? AppColors.red
+        : isDone
+        ? AppColors.accent
+        : null;
+    final Color borderColor = isToday
+        ? AppColors.green
         : hasWorkout
         ? AppColors.ink
         : Colors.transparent;
@@ -283,7 +296,7 @@ class _DayCell extends StatelessWidget {
                         style: numberStyle.copyWith(
                           color: Colors.transparent,
                           decoration: TextDecoration.underline,
-                          decorationColor: AppColors.red,
+                          decorationColor: AppColors.green,
                           decorationThickness:
                               AppMetrics.calendarUnderlineThickness,
                         ),
@@ -324,7 +337,7 @@ class _Legend extends StatelessWidget {
               '12',
               style: AppText.hand(18).copyWith(
                 decoration: TextDecoration.underline,
-                decorationColor: AppColors.red,
+                decorationColor: color ?? AppColors.ink,
                 decorationThickness: 2,
               ),
             )

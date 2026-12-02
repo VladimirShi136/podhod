@@ -8,6 +8,7 @@ import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/models.dart';
+import '../../data/repositories/workout_repository.dart';
 import 'rest_timer.dart';
 import 'set_bubble.dart';
 import 'sets_format.dart';
@@ -20,11 +21,13 @@ class ExerciseRow extends ConsumerWidget {
     super.key,
     required this.details,
     required this.day,
+    required this.workoutStartedAt,
     required this.onOpen,
   });
 
   final WorkoutExerciseDetails details;
   final String day;
+  final DateTime? workoutStartedAt;
   final VoidCallback onOpen;
 
   @override
@@ -37,15 +40,24 @@ class ExerciseRow extends ConsumerWidget {
         .value;
     final record = isRecord(details.sets, kind, best);
     final done = entry.done;
+    final canToggleSets = WorkoutRepository.canToggleSetForWorkout(
+      day,
+      workoutStartedAt,
+    );
 
     return LineSnap(
       minLines: 2,
       child: Row(
         children: [
-          HandCheckbox(
-            checked: done,
-            animate: true,
-            onChanged: (v) => repo.setExerciseDone(entry.id, v),
+          Opacity(
+            opacity: canToggleSets || done ? 1 : 0.4,
+            child: HandCheckbox(
+              checked: done,
+              animate: true,
+              onChanged: canToggleSets || done
+                  ? (v) => repo.setExerciseDone(entry.id, v)
+                  : null,
+            ),
           ),
           const SizedBox(width: AppMetrics.space6),
           Expanded(
@@ -100,11 +112,20 @@ class ExerciseRow extends ConsumerWidget {
                                       SetBubble(
                                         number: i + 1,
                                         done: details.sets[i].done,
-                                        onTap: () => toggleSetWithRest(
-                                          ref,
-                                          details.sets[i],
-                                          day,
-                                        ),
+                                        enabled:
+                                            canToggleSets ||
+                                            details.sets[i].done,
+                                        onTap:
+                                            canToggleSets ||
+                                                details.sets[i].done
+                                            ? () => toggleSetWithRest(
+                                                ref,
+                                                details.sets[i],
+                                                day,
+                                                workoutStartedAt:
+                                                    workoutStartedAt,
+                                              )
+                                            : null,
                                       ),
                                   ],
                                 ),

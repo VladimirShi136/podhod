@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../core/utils/day_key.dart';
 import '../db/database.dart';
 import '../db/enums.dart';
 import 'models.dart';
@@ -20,8 +21,13 @@ class WorkoutRepository {
   /// Сколько подходов и повторений ставится у упражнения, которого
   /// раньше не было в истории.
   static const int defaultSetCount = 3;
+  static const int maxSetCount = 10;
   static const int defaultReps = 10;
   static const int defaultSeconds = 30;
+
+  static bool canToggleSetForWorkout(String day, DateTime? startedAt) {
+    return day.compareTo(dayKey(DateTime.now())) < 0 || startedAt != null;
+  }
 
   // ───────────────────────── чтение ─────────────────────────
 
@@ -196,7 +202,7 @@ class WorkoutRepository {
       final previous = await lastSets(exerciseId, beforeDay: workout.day);
       final planned = <_PlannedSet>[];
       if (previous.isNotEmpty) {
-        for (final s in previous) {
+        for (final s in previous.take(maxSetCount)) {
           planned.add(_PlannedSet(reps: s.reps, seconds: s.seconds));
         }
       } else {
@@ -228,10 +234,35 @@ class WorkoutRepository {
 
   Future<void> removeExercise(int entryId) {
     return _db.transaction(() async {
-      await _reopenByEntry(entryId);
+      final entry = await (_db.select(
+        _db.workoutExercises,
+      )..where((e) => e.id.equals(entryId))).getSingleOrNull();
+      if (entry == null) return;
+      final workout = await (_db.select(
+        _db.workouts,
+      )..where((w) => w.id.equals(entry.workoutId))).getSingle();
       await (_db.delete(
         _db.workoutExercises,
       )..where((e) => e.id.equals(entryId))).go();
+      final remainingCount = _db.workoutExercises.id.count();
+      final remaining = await (_db.selectOnly(_db.workoutExercises)
+            ..addColumns([remainingCount])
+            ..where(_db.workoutExercises.workoutId.equals(entry.workoutId)))
+          .getSingle();
+      if (workout.day == dayKey(DateTime.now()) &&
+          workout.startedAt != null &&
+          remaining.read(remainingCount) == 0) {
+        await (_db.update(
+          _db.workouts,
+        )..where((w) => w.id.equals(workout.id))).write(
+          const WorkoutsCompanion(
+            startedAt: Value(null),
+            finishedAt: Value(null),
+          ),
+        );
+      } else {
+        await reopenWorkout(workout.id);
+      }
     });
   }
 
@@ -239,6 +270,15 @@ class WorkoutRepository {
   /// его подходами.
   Future<void> setExerciseDone(int entryId, bool done) {
     return _db.transaction(() async {
+      if (done) {
+        final entry = await (_db.select(
+          _db.workoutExercises,
+        )..where((e) => e.id.equals(entryId))).getSingle();
+        final workout = await (_db.select(
+          _db.workouts,
+        )..where((w) => w.id.equals(entry.workoutId))).getSingle();
+        if (!canToggleSetForWorkout(workout.day, workout.startedAt)) return;
+      }
       await (_db.update(_db.workoutSets)
             ..where((s) => s.workoutExerciseId.equals(entryId)))
           .write(WorkoutSetsCompanion(done: Value(done)));
@@ -253,11 +293,15 @@ class WorkoutRepository {
   Future<int> addSet(int entryId, {int? reps, int? seconds}) {
     return _db.transaction(() async {
       final maxIndex = _db.workoutSets.setIndex.max();
+      final setCount = _db.workoutSets.id.count();
       final row =
           await (_db.selectOnly(_db.workoutSets)
-                ..addColumns([maxIndex])
+                ..addColumns([maxIndex, setCount])
                 ..where(_db.workoutSets.workoutExerciseId.equals(entryId)))
               .getSingle();
+      if ((row.read(setCount) ?? 0) >= maxSetCount) {
+        throw StateError('An exercise cannot have more than $maxSetCount sets.');
+      }
       final next = (row.read(maxIndex) ?? -1) + 1;
 
       final id = await _db
@@ -301,6 +345,15 @@ class WorkoutRepository {
       final row = await (_db.select(
         _db.workoutSets,
       )..where((s) => s.id.equals(setId))).getSingle();
+      if (!row.done) {
+        final entry = await (_db.select(
+          _db.workoutExercises,
+        )..where((e) => e.id.equals(row.workoutExerciseId))).getSingle();
+        final workout = await (_db.select(
+          _db.workouts,
+        )..where((w) => w.id.equals(entry.workoutId))).getSingle();
+        if (!canToggleSetForWorkout(workout.day, workout.startedAt)) return;
+      }
       await (_db.update(_db.workoutSets)..where((s) => s.id.equals(setId)))
           .write(WorkoutSetsCompanion(done: Value(!row.done)));
       await _syncEntryDone(row.workoutExerciseId);

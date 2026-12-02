@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podhod/core/utils/day_key.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/repositories/workout_repository.dart';
 
@@ -62,6 +63,143 @@ void main() {
     final other = (await db.select(db.exercises).get())[1].id;
     await workouts.addExercise(workoutId: w, exerciseId: other);
     expect((await workoutOf(w)).finishedAt, isNull);
+  });
+
+  test('ограничивает упражнение десятью подходами', () async {
+    final workoutId = await workouts.ensureWorkout('2026-11-15');
+    final entryId = await workouts.addExercise(
+      workoutId: workoutId,
+      exerciseId: await firstExerciseId(),
+    );
+
+    for (
+      var i = WorkoutRepository.defaultSetCount;
+      i < WorkoutRepository.maxSetCount;
+      i++
+    ) {
+      await workouts.addSet(entryId, reps: 10);
+    }
+
+    await expectLater(
+      workouts.addSet(entryId, reps: 10),
+      throwsA(isA<StateError>()),
+    );
+    final sets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(entryId))).get();
+    expect(sets, hasLength(WorkoutRepository.maxSetCount));
+  });
+
+  test(
+    'ограничивает выполнение подходов сегодняшним/будущим стартом',
+    () async {
+      final exerciseId = await firstExerciseId();
+      final futureDay = dayKey(DateTime.now().add(const Duration(days: 1)));
+      final futureWorkoutId = await workouts.ensureWorkout(futureDay);
+      final futureEntryId = await workouts.addExercise(
+        workoutId: futureWorkoutId,
+        exerciseId: exerciseId,
+      );
+      final futureSet =
+          (await (db.select(db.workoutSets)..where(
+                    (set) => set.workoutExerciseId.equals(futureEntryId),
+                  ))
+                  .get())
+              .first;
+
+      await workouts.toggleSet(futureSet.id);
+      await workouts.setExerciseDone(futureEntryId, true);
+
+      expect((await workoutOf(futureWorkoutId)).startedAt, isNull);
+      expect(
+        (await (db.select(
+          db.workoutSets,
+        )..where((set) => set.id.equals(futureSet.id))).getSingle()).done,
+        isFalse,
+      );
+      expect(
+        (await (db.select(
+          db.workoutExercises,
+        )..where((entry) => entry.id.equals(futureEntryId))).getSingle()).done,
+        isFalse,
+      );
+
+      final pastDay = dayKey(DateTime.now().subtract(const Duration(days: 1)));
+      final pastWorkoutId = await workouts.ensureWorkout(pastDay);
+      final pastEntryId = await workouts.addExercise(
+        workoutId: pastWorkoutId,
+        exerciseId: exerciseId,
+      );
+      final pastSet =
+          (await (db.select(db.workoutSets)
+                    ..where((set) => set.workoutExerciseId.equals(pastEntryId)))
+                  .get())
+              .first;
+      await workouts.toggleSet(pastSet.id);
+
+      expect(
+        (await (db.select(
+          db.workoutSets,
+        )..where((set) => set.id.equals(pastSet.id))).getSingle()).done,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'удаление последнего упражнения сбрасывает сегодняшнее начало',
+    () async {
+      final workoutId = await workouts.ensureWorkout(dayKey(DateTime.now()));
+      final entryId = await workouts.addExercise(
+        workoutId: workoutId,
+        exerciseId: await firstExerciseId(),
+      );
+      await workouts.startWorkout(workoutId);
+      await workouts.finishWorkout(workoutId);
+
+      await workouts.removeExercise(entryId);
+
+      final workout = await workoutOf(workoutId);
+      expect(workout.startedAt, isNull);
+      expect(workout.finishedAt, isNull);
+    },
+  );
+
+  test('не переносит из прошлой тренировки больше десяти подходов', () async {
+    final exerciseId = await firstExerciseId();
+    final previousWorkoutId = await workouts.ensureWorkout('2026-11-14');
+    final previousEntryId = await workouts.addExercise(
+      workoutId: previousWorkoutId,
+      exerciseId: exerciseId,
+    );
+    final previousSets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(previousEntryId))).get();
+    for (final set in previousSets) {
+      await workouts.toggleSet(set.id);
+    }
+    for (var index = previousSets.length; index < 12; index++) {
+      await db
+          .into(db.workoutSets)
+          .insert(
+            WorkoutSetsCompanion.insert(
+              workoutExerciseId: previousEntryId,
+              setIndex: index,
+              reps: const Value(10),
+              done: const Value(true),
+            ),
+          );
+    }
+
+    final workoutId = await workouts.ensureWorkout('2026-11-15');
+    final entryId = await workouts.addExercise(
+      workoutId: workoutId,
+      exerciseId: exerciseId,
+    );
+    final sets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(entryId))).get();
+    expect(sets, hasLength(WorkoutRepository.maxSetCount));
   });
 
   test('изменение или удаление завершенного упражнения/подхода возобновляет тренировку', () async {

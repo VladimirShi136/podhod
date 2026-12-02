@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:podhod/core/theme/app_colors.dart';
+import 'package:podhod/core/utils/date_format.dart';
 import 'package:podhod/core/utils/day_key.dart';
 import 'package:podhod/core/widgets/notebook_sheet.dart';
 import 'package:podhod/core/widgets/notebook_widgets.dart';
@@ -11,9 +12,11 @@ import 'package:podhod/core/widgets/paper_lines.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
 import 'package:podhod/data/repositories/workout_repository.dart';
+import 'package:podhod/features/today/exercise_row.dart';
 import 'package:podhod/features/today/rest_timer.dart';
-import 'package:podhod/features/today/today_page.dart';
 import 'package:podhod/features/today/set_bubble.dart';
+import 'package:podhod/features/today/today_page.dart';
+import 'package:podhod/features/today/today_providers.dart';
 import 'package:podhod/notebook/notebook_scope.dart';
 
 void main() {
@@ -77,16 +80,36 @@ void main() {
     return workoutId;
   }
 
-  Future<void> pumpTodayPage(WidgetTester tester) async {
+  Future<void> pumpTodayPage(
+    WidgetTester tester, {
+    String? selectedDay,
+    ValueChanged<int>? onNavigate,
+    ScrollController? scrollController,
+    RestTimer Function()? restTimerFactory,
+  }) async {
+    final todayPage = scrollController == null
+        ? const TodayPage()
+        : PrimaryScrollController(
+            controller: scrollController,
+            child: const TodayPage(),
+          );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          if (selectedDay != null)
+            selectedDayProvider.overrideWith(
+              () => _FixedSelectedDay(selectedDay),
+            ),
+          if (restTimerFactory != null)
+            restTimerProvider.overrideWith(restTimerFactory),
+        ],
         child: MaterialApp(
           home: NotebookScope(
-            goTo: (_) {},
+            goTo: onNavigate ?? (_) {},
             goBack: () {},
             flipCurrentPage: (onTurn) => onTurn(),
-            child: const Scaffold(body: TodayPage()),
+            child: Scaffold(body: todayPage),
           ),
         ),
       ),
@@ -162,16 +185,89 @@ void main() {
     expect((await db.select(db.workoutExercises).get()).single.done, isTrue);
   });
 
+  testWidgets('сегодня нельзя выполнить подход до начала тренировки', (
+    tester,
+  ) async {
+    await prepareWorkout(completeSets: false, started: false);
+    await pumpTodayPage(tester);
+
+    final rowSetBubble = find.byType(SetBubble).first;
+    expect(tester.widget<SetBubble>(rowSetBubble).enabled, isFalse);
+    expect(
+      tester.widget<HandCheckbox>(find.byType(HandCheckbox)).onChanged,
+      isNull,
+    );
+
+    await tester.tap(rowSetBubble);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final sheetSetBubble = find
+        .descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(SetBubble),
+        )
+        .first;
+    expect(tester.widget<SetBubble>(sheetSetBubble).enabled, isFalse);
+    await tester.tap(sheetSetBubble);
+    await tester.pumpAndSettle();
+
+    expect(
+      (await db.select(db.workoutSets).get()).every((set) => !set.done),
+      isTrue,
+    );
+  });
+
+  testWidgets('в будущем дне нельзя выполнить подход без начала тренировки', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final futureDay = dayKey(DateTime(now.year, now.month, now.day + 1));
+    final workoutId = await workouts.ensureWorkout(futureDay);
+    final exerciseId = (await db.select(db.exercises).get()).first.id;
+    await workouts.addExercise(workoutId: workoutId, exerciseId: exerciseId);
+    await pumpTodayPage(tester, selectedDay: futureDay);
+
+    final rowSetBubble = find.byType(SetBubble).first;
+    expect(tester.widget<SetBubble>(rowSetBubble).enabled, isFalse);
+    expect(
+      tester.widget<HandCheckbox>(find.byType(HandCheckbox)).onChanged,
+      isNull,
+    );
+    await tester.tap(rowSetBubble);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final sheetSetBubble = find
+        .descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(SetBubble),
+        )
+        .first;
+    expect(tester.widget<SetBubble>(sheetSetBubble).enabled, isFalse);
+    await tester.tap(sheetSetBubble);
+    await tester.pumpAndSettle();
+
+    expect(
+      (await db.select(db.workoutSets).get()).every((set) => !set.done),
+      isTrue,
+    );
+  });
+
   testWidgets('можно отменить начало тренировки, не теряя упражнения', (
     tester,
   ) async {
     final workoutId = await prepareWorkout(completeSets: false, started: false);
     await pumpTodayPage(tester);
+    final workoutAction = find.byKey(const ValueKey('today-workout-action'));
+    final workoutActionElement = tester.element(workoutAction);
 
     await tester.tap(find.text('Начать тренировку'));
     await tester.pumpAndSettle();
 
     expect(find.text('Завершить тренировку'), findsOneWidget);
+    expect(
+      identical(tester.element(workoutAction), workoutActionElement),
+      isTrue,
+    );
     expect(find.text('Отменить начало'), findsOneWidget);
     expect(find.textContaining('Начало:'), findsOneWidget);
 
@@ -187,6 +283,355 @@ void main() {
     expect(workout.startedAt, isNull);
     expect(workout.finishedAt, isNull);
     expect(await db.select(db.workoutExercises).get(), hasLength(1));
+  });
+
+  testWidgets('оставляет пустую строку перед добавлением упражнения', (
+    tester,
+  ) async {
+    await pumpTodayPage(tester);
+
+    final todayBottom = tester.getBottomLeft(find.text('Сегодня')).dy;
+    final addExerciseTop = tester
+        .getTopLeft(find.text('+ добавить упражнение'))
+        .dy;
+
+    expect(addExerciseTop - todayBottom, greaterThan(0));
+  });
+
+  testWidgets('перед выбором упражнений предупреждает о пустой тренировке', (
+    tester,
+  ) async {
+    await pumpTodayPage(tester);
+
+    await tester.tap(find.text('Начать тренировку'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Добавьте упражнения'), findsOneWidget);
+    expect(
+      find.text('Перед началом тренировки нужно добавить упражнения.'),
+      findsOneWidget,
+    );
+    expect(find.text('Добавить упражнение'), findsNothing);
+
+    await tester.tap(find.text('Добавить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Добавить упражнение'), findsOneWidget);
+  });
+
+  testWidgets('отключает добавление после десятого подхода', (tester) async {
+    await prepareWorkout(completeSets: false);
+    final entry = (await db.select(db.workoutExercises).get()).single;
+    for (
+      var i = WorkoutRepository.defaultSetCount;
+      i < WorkoutRepository.maxSetCount;
+      i++
+    ) {
+      await workouts.addSet(entry.id, reps: 10);
+    }
+    final exercise = (await db.select(db.exercises).get()).first;
+    await pumpTodayPage(tester);
+
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+
+    final maxSetsButton = find.text(
+      'Максимум ${WorkoutRepository.maxSetCount} подходов',
+    );
+    expect(maxSetsButton, findsOneWidget);
+    final button = find.ancestor(
+      of: maxSetsButton,
+      matching: find.byType(NotebookButton),
+    );
+    expect(tester.widget<NotebookButton>(button).onPressed, isNull);
+  });
+
+  testWidgets('кнопки редактора остаются на месте при добавлении подходов', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await prepareWorkout(completeSets: false);
+    final exercise = (await db.select(db.exercises).get()).first;
+    await pumpTodayPage(tester);
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+
+    final addButton = find.text('+ подход');
+    final initialTop = tester.getTopLeft(addButton).dy;
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('+ подход'), findsOneWidget);
+    expect((tester.getTopLeft(addButton).dy - initialTop).abs(), lessThan(1));
+    expect(find.text('Убрать из тренировки'), findsOneWidget);
+  });
+
+  testWidgets('для прошлого дня доступно редактирование без секундомера', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final pastDay = dayKey(DateTime(now.year, now.month, now.day - 1));
+    final workoutId = await workouts.ensureWorkout(pastDay);
+    final exerciseId = (await db.select(db.exercises).get()).first.id;
+    final entryId = await workouts.addExercise(
+      workoutId: workoutId,
+      exerciseId: exerciseId,
+    );
+    var navigatedTo = -1;
+
+    await pumpTodayPage(
+      tester,
+      selectedDay: pastDay,
+      onNavigate: (index) => navigatedTo = index,
+    );
+
+    expect(find.text(formatDayNumeric(parseDayKey(pastDay))), findsOneWidget);
+    expect(find.text('Записать тренировку'), findsNothing);
+    expect(find.text('Запланировать тренировку'), findsNothing);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(navigatedTo, 1);
+
+    final exercise = (await db.select(db.exercises).get()).first;
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Секундомер'), findsNothing);
+    expect(find.byTooltip('Запустить секундомер'), findsNothing);
+    final bottomSheet = find.byType(BottomSheet);
+    final sheetSetBubble = find
+        .descendant(of: bottomSheet, matching: find.byType(SetBubble))
+        .first;
+    await tester.tap(sheetSetBubble);
+    await tester.pumpAndSettle();
+
+    final sets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(entryId))).get();
+    expect(sets.first.done, isTrue);
+    expect(find.text('Секундомер'), findsNothing);
+  });
+
+  testWidgets('в будущем дне нет кнопки записи или планирования', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final futureDay = dayKey(DateTime(now.year, now.month, now.day + 1));
+    await pumpTodayPage(tester, selectedDay: futureDay);
+
+    expect(find.text('Записать тренировку'), findsNothing);
+    expect(find.text('Запланировать тренировку'), findsNothing);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(find.text('+ добавить упражнение'), findsOneWidget);
+    final returnButton = find.ancestor(
+      of: find.text('Вернуться к сегодняшнему дню'),
+      matching: find.byType(NotebookButton),
+    );
+    expect(tester.widget<NotebookButton>(returnButton).filled, isTrue);
+  });
+
+  testWidgets('в будущем дне есть пустая строка перед добавлением', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final day = dayKey(DateTime(now.year, now.month, now.day + 1));
+    await pumpTodayPage(tester, selectedDay: day);
+
+    final workoutDate = find.text(formatDayNumeric(parseDayKey(day)));
+    final addExercise = find.text('+ добавить упражнение');
+    expect(
+      tester.getTopLeft(addExercise).dy - tester.getBottomLeft(workoutDate).dy,
+      greaterThan(0),
+    );
+  });
+
+  testWidgets('в прошлом дне есть пустая строка перед добавлением', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final day = dayKey(DateTime(now.year, now.month, now.day - 1));
+    await pumpTodayPage(tester, selectedDay: day);
+
+    final workoutDate = find.text(formatDayNumeric(parseDayKey(day)));
+    final addExercise = find.text('+ добавить упражнение');
+    expect(
+      tester.getTopLeft(addExercise).dy - tester.getBottomLeft(workoutDate).dy,
+      greaterThan(0),
+    );
+  });
+
+  testWidgets('оставляет пустую строку между номером и датой тренировки', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final futureDay = dayKey(DateTime(now.year, now.month, now.day + 1));
+    await pumpTodayPage(tester, selectedDay: futureDay);
+
+    final workoutNumber = find.textContaining('Тренировка №');
+    final workoutDate = find.text(formatDayNumeric(parseDayKey(futureDay)));
+    expect(
+      tester.getTopLeft(workoutDate).dy -
+          tester.getBottomLeft(workoutNumber).dy,
+      greaterThan(0),
+    );
+  });
+
+  testWidgets('показывает появившийся секундомер и возвращает прокрутку', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await prepareWorkout(completeSets: false, exerciseCount: 12);
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    await pumpTodayPage(
+      tester,
+      selectedDay: dayKey(DateTime.now()),
+      scrollController: scrollController,
+      restTimerFactory: _TestRestTimer.new,
+    );
+    expect(find.text('Сегодня'), findsOneWidget);
+    expect(find.byType(ExerciseRow), findsWidgets);
+    expect(scrollController.position.maxScrollExtent, greaterThan(0));
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodayPage)),
+    );
+    container.read(restTimerProvider.notifier).start(60);
+    expect(container.read(restTimerProvider), isNotNull);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(scrollController.position.pixels, greaterThan(0));
+    final skipRestButton = find.byTooltip('Пропустить отдых');
+    expect(skipRestButton, findsOneWidget);
+    expect(
+      tester.getBottomLeft(skipRestButton).dy,
+      lessThanOrEqualTo(tester.getBottomLeft(find.byType(CustomScrollView)).dy),
+    );
+    final offsetWithStopwatch = scrollController.position.pixels;
+
+    container.read(restTimerProvider.notifier).stop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(scrollController.position.pixels, lessThan(offsetWithStopwatch));
+    expect(scrollController.position.pixels, closeTo(0, 1));
+  });
+
+  testWidgets('после удаления строка упражнения плавно исчезает', (
+    tester,
+  ) async {
+    await prepareWorkout(completeSets: false, started: false);
+    final exercise = (await db.select(db.exercises).get()).first;
+    await pumpTodayPage(tester);
+    final exerciseRow = find.byType(ExerciseRow);
+    final animatedRow = find.ancestor(
+      of: exerciseRow,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Align && widget.heightFactor != null,
+      ),
+    );
+    final initialHeight = tester.getSize(animatedRow).height;
+
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Убрать из тренировки'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Убрать'));
+    await tester.pump();
+
+    expect(await db.select(db.workoutExercises).get(), hasLength(1));
+    await tester.pump(const Duration(milliseconds: 250));
+    var heightDuringRemoval = initialHeight;
+    for (var i = 0; i < 25 && heightDuringRemoval >= initialHeight; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      if (animatedRow.evaluate().isNotEmpty) {
+        heightDuringRemoval = tester.getSize(animatedRow).height;
+      }
+    }
+    expect(heightDuringRemoval, greaterThan(0));
+    expect(heightDuringRemoval, lessThan(initialHeight));
+
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text(exercise.name), findsNothing);
+    expect(await db.select(db.workoutExercises).get(), isEmpty);
+  });
+
+  testWidgets('свайп в любую сторону предлагает удалить упражнение', (
+    tester,
+  ) async {
+    await prepareWorkout(completeSets: false, exerciseCount: 2);
+    await pumpTodayPage(tester);
+
+    await tester.drag(find.byType(ExerciseRow).first, const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Убрать упражнение?'), findsOneWidget);
+    await tester.tap(find.text('Убрать'));
+    await tester.pumpAndSettle();
+    expect(await db.select(db.workoutExercises).get(), hasLength(1));
+
+    await tester.drag(find.byType(ExerciseRow).first, const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Сбросить тренировку?'), findsOneWidget);
+    expect(
+      find.text(
+        'Это последнее упражнение. Время начала и завершения будут сброшены.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Убрать и сбросить'));
+    await tester.pumpAndSettle();
+
+    expect(await db.select(db.workoutExercises).get(), isEmpty);
+    expect(find.byType(ExerciseRow), findsNothing);
+    final workout = (await db.select(db.workouts).get()).single;
+    expect(workout.startedAt, isNull);
+    expect(workout.finishedAt, isNull);
+  });
+
+  testWidgets('удаление последнего упражнения в редакторе сбрасывает старт', (
+    tester,
+  ) async {
+    final workoutId = await prepareWorkout(completeSets: false);
+    final exercise = (await db.select(db.exercises).get()).first;
+    await pumpTodayPage(tester);
+
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Убрать из тренировки'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Сбросить тренировку?'), findsOneWidget);
+    expect(
+      find.text(
+        'Это последнее упражнение. Время начала и завершения будут сброшены.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Убрать и сбросить'));
+    await tester.pumpAndSettle();
+
+    final workout = await (db.select(
+      db.workouts,
+    )..where((item) => item.id.equals(workoutId))).getSingle();
+    expect(workout.startedAt, isNull);
+    expect(workout.finishedAt, isNull);
+    expect(await db.select(db.workoutExercises).get(), isEmpty);
   });
 
   testWidgets('кнопка завершения остается доступной при прокрутке списка', (
@@ -223,7 +668,11 @@ void main() {
 
     await prepareWorkout(completeSets: false);
     final entry = (await db.select(db.workoutExercises).get()).single;
-    for (var i = 0; i < 20; i++) {
+    for (
+      var i = 0;
+      i < WorkoutRepository.maxSetCount - WorkoutRepository.defaultSetCount - 1;
+      i++
+    ) {
       await workouts.addSet(entry.id, reps: 10);
     }
     final exercise = (await db.select(db.exercises).get()).first;
@@ -267,6 +716,11 @@ void main() {
     final addNotebookButton = find.ancestor(
       of: addButton,
       matching: find.byType(NotebookButton),
+    );
+    expect(
+      tester.getTopLeft(removeNotebookButton).dy -
+          tester.getTopLeft(addNotebookButton).dy,
+      lessThan(2 * kLine + 1),
     );
     final removeShape =
         tester
@@ -322,8 +776,8 @@ void main() {
     expect(scrollable.position.pixels, greaterThan(0));
     expect(tester.getTopLeft(timer).dy, lessThan(timerTop));
     expect(tester.getTopLeft(startTimer).dy, lessThan(startTimerTop));
-    expect(tester.getTopLeft(addButton).dy, lessThan(addButtonTop));
-    expect(tester.getTopLeft(removeButton).dy, lessThan(removeButtonTop));
+    expect(tester.getTopLeft(addButton).dy, closeTo(addButtonTop, 1));
+    expect(tester.getTopLeft(removeButton).dy, closeTo(removeButtonTop, 1));
     final gridAfterScroll = tester.widget<CustomPaint>(grid.first);
     expect(
       gridAfterScroll.painter!.shouldRepaint(gridBeforeScroll.painter!),
@@ -360,4 +814,31 @@ void main() {
     expect(finishedLabel, findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
+}
+
+class _FixedSelectedDay extends SelectedDay {
+  _FixedSelectedDay(this.selectedDay);
+
+  final String selectedDay;
+
+  @override
+  String build() => selectedDay;
+}
+
+class _TestRestTimer extends RestTimer {
+  @override
+  RestState? build() => null;
+
+  @override
+  void start(int seconds) {
+    state = RestState(
+      endsAt: DateTime.now().add(Duration(seconds: seconds)),
+      total: seconds,
+    );
+  }
+
+  @override
+  void stop({bool cancelNotification = true}) {
+    state = null;
+  }
 }

@@ -15,6 +15,7 @@ import '../../core/utils/day_key.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
 import '../../data/providers.dart';
+import '../../data/repositories/workout_repository.dart';
 import '../settings/app_settings.dart';
 import '../settings/notification_service.dart';
 import '../settings/sound_player.dart';
@@ -169,8 +170,13 @@ final restTimerProvider = NotifierProvider<RestTimer, RestState?>(
 Future<void> toggleSetWithRest(
   WidgetRef ref,
   WorkoutSet set,
-  String day,
-) async {
+  String day, {
+  required DateTime? workoutStartedAt,
+}) async {
+  if (!set.done &&
+      !WorkoutRepository.canToggleSetForWorkout(day, workoutStartedAt)) {
+    return;
+  }
   await ref.read(workoutRepositoryProvider).toggleSet(set.id);
   final becameDone = !set.done;
   if (becameDone && day == dayKey(DateTime.now())) {

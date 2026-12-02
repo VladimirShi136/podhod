@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_metrics.dart';
+import '../core/utils/date_format.dart';
+import '../core/utils/day_key.dart';
 import '../core/widgets/paper_page.dart';
 import '../data/providers.dart';
 import '../features/calendar/calendar_page.dart';
@@ -12,6 +14,7 @@ import '../features/programs/programs_page.dart';
 import '../features/progress/progress_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/today/today_page.dart';
+import '../features/today/today_providers.dart';
 import 'book_cover.dart';
 import 'bookmark_bar.dart';
 import 'notebook_page_def.dart';
@@ -154,6 +157,23 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
         ),
   ];
 
+  List<BookmarkTab> _tabsForSelectedDay(String day) {
+    if (day == dayKey(DateTime.now())) return _tabs;
+    final label = formatDayNumeric(parseDayKey(day));
+    return [
+      for (final tab in _tabs)
+        if (tab.pageIndex == kTodayPage)
+          BookmarkTab(
+            label: label,
+            icon: tab.icon,
+            pageIndex: tab.pageIndex,
+            color: tab.color,
+          )
+        else
+          tab,
+    ];
+  }
+
   /// Страница, на которой тетрадь остановилась в последний раз.
   int _settled = 0;
 
@@ -266,28 +286,34 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
                             offset: Offset(0, pullOffset),
                             child: child,
                           ),
-                      child: FadeTransition(
-                        key: const ValueKey('bookmark-reveal'),
-                        opacity: _tabsOpacity,
-                        child: SlideTransition(
-                          key: const ValueKey('bookmark-slide'),
-                          position: _tabsSlide,
-                          child: AnimatedBuilder(
-                            animation: _tabsReveal,
-                            child: AnimatedBuilder(
-                              animation: _pos,
-                              builder: (context, _) => BookmarkBar(
-                                tabs: _tabs,
-                                activeIndex: _pos.value.round(),
-                                onTap: _animateTo,
+                      child: Consumer(
+                        builder: (context, ref, _) {
+                          final selectedDay = ref.watch(selectedDayProvider);
+                          final tabs = _tabsForSelectedDay(selectedDay);
+                          return FadeTransition(
+                            key: const ValueKey('bookmark-reveal'),
+                            opacity: _tabsOpacity,
+                            child: SlideTransition(
+                              key: const ValueKey('bookmark-slide'),
+                              position: _tabsSlide,
+                              child: AnimatedBuilder(
+                                animation: _tabsReveal,
+                                child: AnimatedBuilder(
+                                  animation: _pos,
+                                  builder: (context, _) => BookmarkBar(
+                                    tabs: tabs,
+                                    activeIndex: _pos.value.round(),
+                                    onTap: _animateTo,
+                                  ),
+                                ),
+                                builder: (context, child) => IgnorePointer(
+                                  ignoring: !_tabsReveal.isCompleted,
+                                  child: child,
+                                ),
                               ),
                             ),
-                            builder: (context, child) => IgnorePointer(
-                              ignoring: !_tabsReveal.isCompleted,
-                              child: child,
-                            ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ),

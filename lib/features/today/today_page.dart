@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -12,6 +15,7 @@ import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/models.dart';
+import '../../notebook/notebook_page_def.dart';
 import '../../notebook/page_header.dart';
 import '../../notebook/notebook_scope.dart';
 import 'exercise_picker_sheet.dart';
@@ -34,6 +38,13 @@ class _TodayPageState extends ConsumerState<TodayPage>
     with WidgetsBindingObserver {
   bool _exercisePickerOpen = false;
   Set<int> _exerciseIdsWhenPickerOpened = {};
+  int? _removingExerciseId;
+  final GlobalKey _restStopwatchKey = GlobalKey();
+  double? _scrollOffsetBeforeRestStopwatch;
+  bool _restStopwatchWasVisible = false;
+
+  static const _exerciseSheetCloseDuration = Duration(milliseconds: 250);
+  static const _exerciseRemovalDuration = Duration(milliseconds: 260);
 
   @override
   void initState() {
@@ -67,12 +78,32 @@ class _TodayPageState extends ConsumerState<TodayPage>
     final isToday = day == todayKey;
     final isFuture = day.compareTo(todayKey) > 0;
     final date = parseDayKey(day);
+    final pageScrollController = PrimaryScrollController.maybeOf(context);
+
+    final restTimer = ref.watch(restTimerProvider);
+    final showRestStopwatch = isToday && restTimer != null;
+    if (showRestStopwatch && !_restStopwatchWasVisible) {
+      _restStopwatchWasVisible = true;
+      _focusRestStopwatch();
+    } else if (!showRestStopwatch && _restStopwatchWasVisible) {
+      _restStopwatchWasVisible = false;
+      _restoreScrollPosition();
+    }
 
     return CustomScrollView(
+      controller: pageScrollController,
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         SliverToBoxAdapter(
-          child: PageHeader(title: formatDayTitle(date), wrapTitle: true),
+          child: PageHeader(
+            title: formatDayTitle(date),
+            wrapTitle: true,
+            showGear: isToday,
+            showBack: !isToday,
+            onBack: isToday
+                ? null
+                : () => NotebookScope.of(context).goTo(kCalendarPage),
+          ),
         ),
         SliverToBoxAdapter(
           child: SizedBox(
@@ -110,12 +141,15 @@ class _TodayPageState extends ConsumerState<TodayPage>
             ),
           ),
         ),
-        if (isToday) const SliverToBoxAdapter(child: SizedBox(height: kLine)),
+        const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         SliverToBoxAdapter(
-          child: isToday
-              ? LineText('Сегодня', style: AppText.hand(24))
-              : const SizedBox(height: kLine),
+          child: LineText(
+            isToday ? 'Сегодня' : formatDayNumeric(date),
+            style: AppText.hand(24),
+          ),
         ),
+        if (!isToday && details?.exercises.isNotEmpty != true)
+          const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         if (details != null)
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
@@ -123,31 +157,52 @@ class _TodayPageState extends ConsumerState<TodayPage>
               final shouldAnimate =
                   !_exercisePickerOpen ||
                   _exerciseIdsWhenPickerOpened.contains(item.entry.id);
-              return TweenAnimationBuilder<double>(
-                key: ValueKey('${item.entry.id}-$shouldAnimate'),
-                tween: Tween(begin: shouldAnimate ? 0.0 : 1.0, end: 1.0),
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                builder: (context, progress, child) => ClipRect(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: progress,
-                    child: Opacity(opacity: progress, child: child),
-                  ),
+              final isRemoving = _removingExerciseId == item.entry.id;
+              return Dismissible(
+                key: ValueKey('exercise-${item.entry.id}'),
+                direction: DismissDirection.horizontal,
+                background: _exerciseSwipeBackground(Alignment.centerLeft),
+                secondaryBackground: _exerciseSwipeBackground(
+                  Alignment.centerRight,
                 ),
-                child: ExerciseRow(
-                  details: item,
-                  day: day,
-                  onOpen: () => showExerciseSheet(
-                    context,
-                    entryId: item.entry.id,
+                confirmDismiss: (_) => confirmExerciseRemoval(
+                  context,
+                  resetsWorkout:
+                      isToday &&
+                      details.workout.startedAt != null &&
+                      details.exercises.length == 1,
+                ),
+                onDismissed: (_) => unawaited(
+                  ref
+                      .read(workoutRepositoryProvider)
+                      .removeExercise(item.entry.id),
+                ),
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey('${item.entry.id}-$shouldAnimate-$isRemoving'),
+                  tween: Tween(
+                    begin: isRemoving ? 1.0 : (shouldAnimate ? 0.0 : 1.0),
+                    end: isRemoving ? 0.0 : 1.0,
+                  ),
+                  duration: _exerciseRemovalDuration,
+                  curve: Curves.easeOutCubic,
+                  builder: (context, progress, child) => ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: progress,
+                      child: Opacity(opacity: progress, child: child),
+                    ),
+                  ),
+                  child: ExerciseRow(
+                    details: item,
                     day: day,
+                    workoutStartedAt: details.workout.startedAt,
+                    onOpen: () => _openExerciseSheet(item.entry.id, day),
                   ),
                 ),
               );
             }, childCount: details.exercises.length),
           ),
-        if (details?.exercises.isNotEmpty == true)
+        if (isToday || details?.exercises.isNotEmpty == true)
           const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         SliverToBoxAdapter(
           child: SizedBox(
@@ -229,19 +284,21 @@ class _TodayPageState extends ConsumerState<TodayPage>
             ),
           ),
         SliverToBoxAdapter(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            transitionBuilder: _fadeSizeTransition,
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
             child:
-                _mainButton(day, details, isToday, isFuture) ??
+                _mainButton(day, details, isToday) ??
                 const SizedBox.shrink(key: ValueKey('no-main-button')),
           ),
         ),
         if (isToday)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(right: AppMetrics.space12),
+              padding: const EdgeInsets.only(right: AppMetrics.space12),
               child: Align(
+                key: _restStopwatchKey,
                 alignment: Alignment.centerRight,
                 child: RestStopwatchOverlay(),
               ),
@@ -251,7 +308,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
           SliverToBoxAdapter(
             child: NotebookButton(
               label: 'Вернуться к сегодняшнему дню',
-              filled: details != null && !details.isEmpty,
+              filled: true,
               onPressed: () => NotebookScope.of(context).flipCurrentPage(
                 () => ref.read(selectedDayProvider.notifier).select(todayKey),
               ),
@@ -260,6 +317,110 @@ class _TodayPageState extends ConsumerState<TodayPage>
         const SliverToBoxAdapter(child: SizedBox(height: kLine)),
       ],
     );
+  }
+
+  void _focusRestStopwatch() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final targetContext = _restStopwatchKey.currentContext;
+      if (targetContext != null) {
+        final target = targetContext.findRenderObject();
+        if (target is RenderBox && target.hasSize) {
+          final viewport = RenderAbstractViewport.of(target) as RenderBox;
+          if (viewport.hasSize) {
+            final targetRect = target.localToGlobal(Offset.zero) & target.size;
+            final viewportRect =
+                viewport.localToGlobal(Offset.zero) & viewport.size;
+            if (targetRect.top >= viewportRect.top &&
+                targetRect.bottom <= viewportRect.bottom) {
+              return;
+            }
+          }
+        }
+      }
+
+      final position = _restStopwatchScrollPosition();
+      if (position == null || !position.hasContentDimensions) return;
+      final targetOffset = position.maxScrollExtent;
+      _scrollOffsetBeforeRestStopwatch = position.pixels;
+      if (targetOffset <= position.pixels) {
+        _alignRestStopwatch();
+        return;
+      }
+      unawaited(
+        position
+            .animateTo(
+              targetOffset,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeInOutCubic,
+            )
+            .then((_) => _alignRestStopwatch()),
+      );
+    });
+  }
+
+  void _alignRestStopwatch() {
+    if (!mounted || !_restStopwatchWasVisible) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_restStopwatchWasVisible) return;
+      final targetContext = _restStopwatchKey.currentContext;
+      if (targetContext != null) {
+        final target = targetContext.findRenderObject();
+        if (target is RenderBox && target.hasSize) {
+          unawaited(
+            Scrollable.ensureVisible(
+              targetContext,
+              alignment: 1,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOutCubic,
+            ),
+          );
+          return;
+        }
+      }
+
+      final position = _restStopwatchScrollPosition();
+      if (position == null || !position.hasContentDimensions) return;
+      final targetOffset = position.maxScrollExtent;
+      if (targetOffset <= position.pixels) return;
+      unawaited(
+        position.animateTo(
+          targetOffset,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOutCubic,
+        ),
+      );
+    });
+  }
+
+  void _restoreScrollPosition() {
+    final previousOffset = _scrollOffsetBeforeRestStopwatch;
+    if (previousOffset == null) return;
+    _scrollOffsetBeforeRestStopwatch = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final position = _restStopwatchScrollPosition();
+      if (position == null || !position.hasContentDimensions) return;
+      final offset = previousOffset
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      unawaited(
+        position.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeInOutCubic,
+        ),
+      );
+    });
+  }
+
+  ScrollPosition? _restStopwatchScrollPosition() {
+    final controller = PrimaryScrollController.maybeOf(context);
+    if (controller != null && controller.hasClients) return controller.position;
+    final targetContext = _restStopwatchKey.currentContext;
+    return targetContext == null
+        ? null
+        : Scrollable.maybeOf(targetContext)?.position;
   }
 
   Future<void> _pickExercises(String day) async {
@@ -279,6 +440,59 @@ class _TodayPageState extends ConsumerState<TodayPage>
     }
   }
 
+  Future<void> _openExerciseSheet(int entryId, String day) async {
+    final removedEntryId = await showExerciseSheet(
+      context,
+      entryId: entryId,
+      day: day,
+    );
+    if (removedEntryId != null && mounted) {
+      await Future<void>.delayed(_exerciseSheetCloseDuration);
+      if (!mounted) return;
+      await _removeExercise(removedEntryId);
+    }
+  }
+
+  Future<void> _removeExercise(int entryId) async {
+    if (_removingExerciseId == entryId) return;
+    final repo = ref.read(workoutRepositoryProvider);
+    setState(() => _removingExerciseId = entryId);
+    await Future<void>.delayed(_exerciseRemovalDuration);
+    try {
+      await repo.removeExercise(entryId);
+    } finally {
+      if (mounted) setState(() => _removingExerciseId = null);
+    }
+  }
+
+  Future<void> _promptAndPickExercises(String day) async {
+    final shouldAdd = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.paper,
+        title: Text('Добавьте упражнения', style: AppText.hand(28)),
+        content: Text(
+          'Перед началом тренировки нужно добавить упражнения.',
+          style: AppText.body(17),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Позже', style: AppText.body(18)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Добавить',
+              style: AppText.body(18, color: AppColors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (shouldAdd == true && mounted) await _pickExercises(day);
+  }
+
   String _timeInfo(dynamic workout) {
     final start = workout.startedAt as DateTime;
     final end = workout.finishedAt as DateTime?;
@@ -290,30 +504,16 @@ class _TodayPageState extends ConsumerState<TodayPage>
   /// Главная кнопка внизу страницы. Для прошлых и будущих дней таймера
   /// «начать/завершить» нет: там можно только записать или спланировать
   /// упражнения, поэтому при уже внесённых упражнениях кнопки нет (null).
-  Widget? _mainButton(
-    String day,
-    WorkoutDetails? details,
-    bool isToday,
-    bool isFuture,
-  ) {
+  Widget? _mainButton(String day, WorkoutDetails? details, bool isToday) {
     final repo = ref.read(workoutRepositoryProvider);
     final workout = details?.workout;
 
-    if (!isToday) {
-      if (workout != null && !details!.isEmpty) return null;
-      return NotebookButton(
-        label: isFuture ? 'Запланировать тренировку' : 'Записать тренировку',
-        filled: true,
-        onPressed: () => _pickExercises(day),
-      );
-    }
+    if (!isToday) return null;
 
     if (workout == null || details!.isEmpty) {
-      return NotebookButton(
-        key: const ValueKey('pick-exercises'),
+      return _todayMainButton(
         label: 'Начать тренировку',
-        filled: true,
-        onPressed: () => _pickExercises(day),
+        onPressed: () => _promptAndPickExercises(day),
       );
     }
     if (workout.finishedAt != null) {
@@ -348,48 +548,68 @@ class _TodayPageState extends ConsumerState<TodayPage>
       );
     }
     if (workout.startedAt == null) {
-      return NotebookButton(
-        key: const ValueKey('workout-not-started'),
+      return _todayMainButton(
         label: 'Начать тренировку',
-        filled: true,
         onPressed: () => repo.startWorkout(workout.id),
       );
     }
+    return _todayMainButton(
+      label: 'Завершить тренировку',
+      onPressed: () async {
+        final incompleteSets = details.exercises.fold<int>(
+          0,
+          (count, exercise) =>
+              count + exercise.sets.where((set) => !set.done).length,
+        );
+        if (incompleteSets > 0) {
+          final confirmed = await _confirmFinishIncomplete(
+            context,
+            incompleteSets,
+          );
+          if (confirmed != true || !context.mounted) return;
+        }
+        await repo.finishWorkout(workout.id);
+      },
+      onCancel: () => repo.cancelWorkoutStart(workout.id),
+    );
+  }
+
+  Widget _todayMainButton({
+    required String label,
+    required VoidCallback onPressed,
+    VoidCallback? onCancel,
+  }) {
     return Column(
-      key: const ValueKey('workout-started'),
+      key: const ValueKey('today-main-button'),
       mainAxisSize: MainAxisSize.min,
       children: [
         NotebookButton(
-          label: 'Завершить тренировку',
+          key: const ValueKey('today-workout-action'),
+          label: label,
           filled: true,
-          onPressed: () async {
-            final incompleteSets = details.exercises.fold<int>(
-              0,
-              (count, exercise) =>
-                  count + exercise.sets.where((set) => !set.done).length,
-            );
-            if (incompleteSets > 0) {
-              final confirmed = await _confirmFinishIncomplete(
-                context,
-                incompleteSets,
-              );
-              if (confirmed != true || !context.mounted) return;
-            }
-            await repo.finishWorkout(workout.id);
-          },
+          animateLabel: true,
+          onPressed: onPressed,
         ),
-        SizedBox(
-          height: kLine,
-          child: TextButton(
-            onPressed: () => repo.cancelWorkoutStart(workout.id),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, kLine),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
-            child: LineText('Отменить начало', style: AppText.body(16)),
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOutCubic,
+          alignment: Alignment.topCenter,
+          child: onCancel == null
+              ? const SizedBox.shrink(key: ValueKey('no-cancel-start'))
+              : SizedBox(
+                  key: const ValueKey('cancel-start'),
+                  height: kLine,
+                  child: TextButton(
+                    onPressed: onCancel,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, kLine),
+                      padding: EdgeInsets.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: LineText('Отменить начало', style: AppText.body(16)),
+                  ),
+                ),
         ),
       ],
     );
@@ -433,6 +653,15 @@ Widget _fadeSizeTransition(Widget child, Animation<double> animation) {
     sizeFactor: animation,
     alignment: Alignment.topCenter,
     child: FadeTransition(opacity: animation, child: child),
+  );
+}
+
+Widget _exerciseSwipeBackground(Alignment alignment) {
+  return Container(
+    color: AppColors.red,
+    alignment: alignment,
+    padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space16),
+    child: const Icon(Icons.delete_outline, color: AppColors.paper),
   );
 }
 

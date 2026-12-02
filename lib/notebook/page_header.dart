@@ -16,6 +16,7 @@ class PageHeader extends StatelessWidget {
     this.subtitle,
     this.showGear = true,
     this.showBack = false,
+    this.onBack,
     this.wrapTitle = false,
   });
 
@@ -23,6 +24,7 @@ class PageHeader extends StatelessWidget {
   final String? subtitle;
   final bool showGear;
   final bool showBack;
+  final VoidCallback? onBack;
   final bool wrapTitle;
 
   @override
@@ -47,7 +49,7 @@ class PageHeader extends StatelessWidget {
             child: _CircleButton(
               icon: Icons.arrow_back,
               tooltip: 'Назад',
-              onTap: scope.goBack,
+              onTap: onBack ?? scope.goBack,
             ),
           )
         else if (showGear)
