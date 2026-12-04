@@ -346,9 +346,7 @@ void main() {
     expect(tester.widget<NotebookButton>(button).onPressed, isNull);
   });
 
-  testWidgets('кнопки редактора остаются на месте при добавлении подходов', (
-    tester,
-  ) async {
+  testWidgets('кнопки редактора следуют за подходами', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -361,14 +359,26 @@ void main() {
     await tester.pumpAndSettle();
 
     final addButton = find.text('+ подход');
-    final initialTop = tester.getTopLeft(addButton).dy;
+    final scrollView = find.ancestor(
+      of: addButton,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: scrollView, matching: find.byType(Scrollable)).first,
+    );
+    final initialScrollExtent = scrollable.position.maxScrollExtent;
     for (var i = 0; i < 4; i++) {
+      await tester.ensureVisible(addButton);
+      await tester.pumpAndSettle();
       await tester.tap(addButton);
       await tester.pumpAndSettle();
     }
 
     expect(find.text('+ подход'), findsOneWidget);
-    expect((tester.getTopLeft(addButton).dy - initialTop).abs(), lessThan(1));
+    expect(
+      scrollable.position.maxScrollExtent,
+      greaterThan(initialScrollExtent),
+    );
     expect(find.text('Убрать из тренировки'), findsOneWidget);
   });
 
@@ -776,8 +786,8 @@ void main() {
     expect(scrollable.position.pixels, greaterThan(0));
     expect(tester.getTopLeft(timer).dy, lessThan(timerTop));
     expect(tester.getTopLeft(startTimer).dy, lessThan(startTimerTop));
-    expect(tester.getTopLeft(addButton).dy, closeTo(addButtonTop, 1));
-    expect(tester.getTopLeft(removeButton).dy, closeTo(removeButtonTop, 1));
+    expect(tester.getTopLeft(addButton).dy, lessThan(addButtonTop));
+    expect(tester.getTopLeft(removeButton).dy, lessThan(removeButtonTop));
     final gridAfterScroll = tester.widget<CustomPaint>(grid.first);
     expect(
       gridAfterScroll.painter!.shouldRepaint(gridBeforeScroll.painter!),

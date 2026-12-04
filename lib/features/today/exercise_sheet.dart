@@ -117,121 +117,97 @@ class ExerciseSheet extends ConsumerWidget {
     final bestStr = bestText(best, kind);
 
     return SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppMetrics.sheetSideInset,
-                0,
-                AppMetrics.sheetSideInset,
-                AppMetrics.space8,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (isToday) ...[
-                    const SizedBox(height: kLine),
-                    const RestTimerBar(),
-                  ],
-                  LineText(details.exercise.name, style: AppText.hand(32)),
-                  LineText(
-                    '${details.exercise.muscleGroup.label} · ${kind.label}',
-                    style: AppText.body(
-                      15,
-                      color: AppColors.ink.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  if (last.isNotEmpty)
-                    LineText(
-                      'Прошлый раз: ${setsSummary(last, kind)}',
-                      style: AppText.body(16),
-                    ),
-                  if (bestStr != null)
-                    LineText('Рекорд: $bestStr', style: AppText.body(16)),
-                  const SizedBox(height: kLine),
-                  for (var index = 0; index < details.sets.length; index++)
-                    _SetEditor(
-                      index: index,
-                      set: details.sets[index],
-                      isTime: isTime,
-                      day: day,
-                      workoutStartedAt: workoutStartedAt,
-                    ),
-                  const SizedBox(height: kLine),
-                ],
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppMetrics.sheetSideInset,
+          0,
+          AppMetrics.sheetSideInset,
+          MediaQuery.of(context).viewInsets.bottom + AppMetrics.space8,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isToday) ...[
+              const SizedBox(height: kLine),
+              const RestTimerBar(),
+            ],
+            LineText(details.exercise.name, style: AppText.hand(32)),
+            LineText(
+              '${details.exercise.muscleGroup.label} · ${kind.label}',
+              style: AppText.body(
+                15,
+                color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppMetrics.sheetSideInset,
-              0,
-              AppMetrics.sheetSideInset,
-              MediaQuery.of(context).viewInsets.bottom + AppMetrics.space8,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            if (last.isNotEmpty)
+              LineText(
+                'Прошлый раз: ${setsSummary(last, kind)}',
+                style: AppText.body(16),
+              ),
+            if (bestStr != null)
+              LineText('Рекорд: $bestStr', style: AppText.body(16)),
+            const SizedBox(height: kLine),
+            for (var index = 0; index < details.sets.length; index++)
+              _SetEditor(
+                index: index,
+                set: details.sets[index],
+                isTime: isTime,
+                day: day,
+                workoutStartedAt: workoutStartedAt,
+              ),
+            const SizedBox(height: kLine),
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: NotebookButton(
-                        label: canAddSet
-                            ? '+ подход'
-                            : 'Максимум ${WorkoutRepository.maxSetCount} подходов',
-                        onPressed: canAddSet
-                            ? () {
-                                final lastSet = details.sets.isEmpty
-                                    ? null
-                                    : details.sets.last;
-                                repo.addSet(
-                                  details.entry.id,
-                                  reps: isTime
-                                      ? null
-                                      : (lastSet?.reps ?? 10),
-                                  seconds: isTime
-                                      ? (lastSet?.seconds ?? 30)
-                                      : null,
-                                );
-                              }
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: NotebookButton(
-                        label: 'Убрать из тренировки',
-                        icon: Icons.delete_outline,
-                        textColor: AppColors.red,
-                        borderColor: AppColors.red,
-                        onPressed: () async {
-                          final ok = await confirmExerciseRemoval(
-                            context,
-                            resetsWorkout:
-                                isToday &&
-                                workoutStartedAt != null &&
-                                workoutDetails!.exercises.length == 1,
-                          );
-                          if (ok == true && context.mounted) {
-                            Navigator.of(context).pop(details.entry.id);
+                Expanded(
+                  child: NotebookButton(
+                    label: canAddSet
+                        ? '+ подход'
+                        : 'Максимум ${WorkoutRepository.maxSetCount} подходов',
+                    onPressed: canAddSet
+                        ? () {
+                            final lastSet = details.sets.isEmpty
+                                ? null
+                                : details.sets.last;
+                            repo.addSet(
+                              details.entry.id,
+                              reps: isTime ? null : (lastSet?.reps ?? 10),
+                              seconds: isTime ? (lastSet?.seconds ?? 30) : null,
+                            );
                           }
-                        },
-                      ),
-                    ),
-                  ],
+                        : null,
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            Row(
+              children: [
+                Expanded(
+                  child: NotebookButton(
+                    label: 'Убрать из тренировки',
+                    icon: Icons.delete_outline,
+                    textColor: AppColors.red,
+                    borderColor: AppColors.red,
+                    onPressed: () async {
+                      final ok = await confirmExerciseRemoval(
+                        context,
+                        resetsWorkout:
+                            isToday &&
+                            workoutStartedAt != null &&
+                            workoutDetails!.exercises.length == 1,
+                      );
+                      if (ok == true && context.mounted) {
+                        Navigator.of(context).pop(details.entry.id);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
-
 }
 
 class _SetEditor extends ConsumerWidget {

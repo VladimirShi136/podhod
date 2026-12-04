@@ -92,26 +92,31 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                 color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-            const SizedBox(height: AppMetrics.space10),
-            Wrap(
-              spacing: AppMetrics.space8,
-              children: [
-                ChoiceChip(
-                  label: Text('Лучший подход', style: AppText.body(15)),
-                  selected: !_showTotal,
-                  selectedColor: AppColors.accent,
-                  onSelected: (_) => setState(() => _showTotal = false),
+            const SizedBox(height: kLine),
+            ProgressChart(points: chartPoints, valueSuffix: unit),
+            const SizedBox(height: kLine),
+            SizedBox(
+              height: 2 * kLine,
+              child: Center(
+                child: Wrap(
+                  spacing: AppMetrics.space8,
+                  children: [
+                    ChoiceChip(
+                      label: Text('Лучший подход', style: AppText.body(15)),
+                      selected: !_showTotal,
+                      selectedColor: AppColors.accent,
+                      onSelected: (_) => setState(() => _showTotal = false),
+                    ),
+                    ChoiceChip(
+                      label: Text('Всего за день', style: AppText.body(15)),
+                      selected: _showTotal,
+                      selectedColor: AppColors.accent,
+                      onSelected: (_) => setState(() => _showTotal = true),
+                    ),
+                  ],
                 ),
-                ChoiceChip(
-                  label: Text('Всего за день', style: AppText.body(15)),
-                  selected: _showTotal,
-                  selectedColor: AppColors.accent,
-                  onSelected: (_) => setState(() => _showTotal = true),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: AppMetrics.space8),
-            ProgressChart(points: chartPoints),
             if (all.length == 1)
               LineText(
                 'Пока одна тренировка — график появится после второй.',
@@ -120,7 +125,7 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                   color: AppColors.ink.withValues(alpha: 0.7),
                 ),
               ),
-            const SizedBox(height: AppMetrics.space12),
+            const SizedBox(height: kLine),
             LineText('Последние тренировки', style: AppText.hand(26)),
             for (final p in recent)
               Padding(
