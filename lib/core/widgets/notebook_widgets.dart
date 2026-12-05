@@ -4,28 +4,24 @@ import '../theme/app_colors.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
 
+enum NotebookButtonVariant { outlined, primary, success, danger }
+
 /// Кнопка с «нарисованными от руки» неровными скруглениями.
 class NotebookButton extends StatelessWidget {
   const NotebookButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.filled = false,
-    this.textColor,
-    this.borderColor,
+    this.variant = NotebookButtonVariant.outlined,
     this.icon,
     this.animateLabel = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final bool filled;
-  final Color? borderColor;
+  final NotebookButtonVariant variant;
   final IconData? icon;
   final bool animateLabel;
-
-  /// Цвет текста; по умолчанию — чернила (или бумага у залитой кнопки).
-  final Color? textColor;
 
   static const _shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.only(
@@ -39,10 +35,25 @@ class NotebookButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = textColor ?? (filled ? AppColors.paper : AppColors.ink);
-    final shape = _shape.copyWith(
-      side: BorderSide(color: borderColor ?? AppColors.ink, width: 2.5),
-    );
+    final fg = switch (variant) {
+      NotebookButtonVariant.outlined => AppColors.ink,
+      NotebookButtonVariant.primary ||
+      NotebookButtonVariant.success => AppColors.paper,
+      NotebookButtonVariant.danger => AppColors.red,
+    };
+    final background = switch (variant) {
+      NotebookButtonVariant.outlined ||
+      NotebookButtonVariant.danger => AppColors.paper,
+      NotebookButtonVariant.primary => AppColors.ink,
+      NotebookButtonVariant.success => AppColors.green,
+    };
+    final border = switch (variant) {
+      NotebookButtonVariant.danger => AppColors.red,
+      NotebookButtonVariant.outlined ||
+      NotebookButtonVariant.primary ||
+      NotebookButtonVariant.success => AppColors.ink,
+    };
+    final shape = _shape.copyWith(side: BorderSide(color: border, width: 2.5));
     final labelText = Text(
       label,
       key: animateLabel ? ValueKey(label) : null,
@@ -65,7 +76,7 @@ class NotebookButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppMetrics.space6),
         child: Material(
-          color: filled ? AppColors.ink : Colors.transparent,
+          color: background,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(

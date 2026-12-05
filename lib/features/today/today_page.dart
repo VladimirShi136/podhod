@@ -308,7 +308,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
           SliverToBoxAdapter(
             child: NotebookButton(
               label: 'Вернуться к сегодняшнему дню',
-              filled: true,
+              variant: NotebookButtonVariant.primary,
               onPressed: () => NotebookScope.of(context).flipCurrentPage(
                 () => ref.read(selectedDayProvider.notifier).select(todayKey),
               ),
@@ -586,7 +586,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
         NotebookButton(
           key: const ValueKey('today-workout-action'),
           label: label,
-          filled: true,
+          variant: NotebookButtonVariant.primary,
           animateLabel: true,
           onPressed: onPressed,
         ),

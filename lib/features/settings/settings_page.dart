@@ -66,7 +66,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await _message(
         'Нет разрешения',
         'Чтобы получать напоминания, разрешите уведомления для приложения '
-            'в настройках телефона.',
+            'в настройках телефона. На Android также разрешите точные '
+            'будильники, чтобы напоминания приходили вовремя.',
       );
     }
   }
@@ -349,15 +350,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             onPressed: _exporting ? null : () => _export(ExportFormat.csv),
           ),
           SizedBox(
-            height: 2 * kLine,
             width: double.infinity,
-            child: TextButton.icon(
+            child: NotebookButton(
+              label: 'Стереть все данные',
+              icon: Icons.delete_outline,
+              variant: NotebookButtonVariant.danger,
               onPressed: _erase,
-              icon: const Icon(Icons.delete_outline, color: AppColors.red),
-              label: Text(
-                'Стереть все данные',
-                style: AppText.body(16, color: AppColors.red),
-              ),
             ),
           ),
           LineText(

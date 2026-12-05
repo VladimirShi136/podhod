@@ -22,3 +22,12 @@ final monthWorkoutDaysProvider = StreamProvider.autoDispose
   final (from, to) = monthRange(month);
   return ref.watch(workoutRepositoryProvider).watchWorkoutDays(from, to);
 });
+
+/// Дни месяца, в которых выполнена только часть подходов.
+final monthPartiallyCompletedWorkoutDaysProvider = StreamProvider.autoDispose
+    .family<Set<String>, DateTime>((ref, month) {
+      final (from, to) = monthRange(month);
+      return ref
+          .watch(workoutRepositoryProvider)
+          .watchPartiallyCompletedWorkoutDays(from, to);
+    });

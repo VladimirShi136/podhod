@@ -71,6 +71,54 @@ class WorkoutRepository {
         .map((rows) => {for (final r in rows) r.read<String>('day')});
   }
 
+  /// Все подходы во всех упражнениях выполнены; для сегодняшней тренировки
+  /// требуется также явное завершение.
+  Stream<Set<String>> watchCompletedWorkoutDays() {
+    return _db
+        .customSelect(
+          'SELECT DISTINCT w.day AS day '
+          'FROM workouts w '
+          'WHERE (w.day < ? OR w.finished_at IS NOT NULL) '
+          'AND EXISTS ('
+          '  SELECT 1 FROM workout_exercises we '
+          '  JOIN workout_sets s ON s.workout_exercise_id = we.id '
+          '  WHERE we.workout_id = w.id'
+          ') '
+          'AND NOT EXISTS ('
+          '  SELECT 1 FROM workout_exercises we '
+          '  LEFT JOIN workout_sets s ON s.workout_exercise_id = we.id '
+          '  WHERE we.workout_id = w.id '
+          '  AND (s.id IS NULL OR s.done != 1)'
+          ')',
+          variables: [Variable.withString(dayKey(DateTime.now()))],
+          readsFrom: {_db.workouts, _db.workoutExercises, _db.workoutSets},
+        )
+        .watch()
+        .map((rows) => {for (final r in rows) r.read<String>('day')});
+  }
+
+  /// Дни, в которых есть и выполненные, и невыполненные подходы.
+  Stream<Set<String>> watchPartiallyCompletedWorkoutDays(
+    String fromDay,
+    String toDay,
+  ) {
+    return _db
+        .customSelect(
+          'SELECT w.day AS day '
+          'FROM workouts w '
+          'JOIN workout_exercises we ON we.workout_id = w.id '
+          'JOIN workout_sets s ON s.workout_exercise_id = we.id '
+          'WHERE w.day BETWEEN ? AND ? '
+          'GROUP BY w.id '
+          'HAVING SUM(CASE WHEN s.done = 1 THEN 1 ELSE 0 END) > 0 '
+          'AND SUM(CASE WHEN s.done = 0 THEN 1 ELSE 0 END) > 0',
+          variables: [Variable.withString(fromDay), Variable.withString(toDay)],
+          readsFrom: {_db.workouts, _db.workoutExercises, _db.workoutSets},
+        )
+        .watch()
+        .map((rows) => {for (final r in rows) r.read<String>('day')});
+  }
+
   /// Дни, в которые выполнен хотя бы один подход (новые первыми).
   Stream<List<String>> watchActiveDays() {
     return _db

@@ -254,4 +254,78 @@ void main() {
     expect((await workouts.bestBefore(id, '2026-11-12')).reps, 15);
     expect((await workouts.bestBefore(id, '2026-11-10')).reps, isNull);
   });
+
+  test('календарь учитывает только полностью завершённые тренировки', () async {
+    final exerciseId = await firstExerciseId();
+    final today = DateTime.now();
+    final completeDay = dayKey(today.subtract(const Duration(days: 4)));
+    final emptyDay = dayKey(today.subtract(const Duration(days: 3)));
+    final historicalDay = dayKey(today.subtract(const Duration(days: 2)));
+    final partialDay = dayKey(today.subtract(const Duration(days: 1)));
+    final unfinishedDay = dayKey(today);
+
+    Future<int> addEntry(String day) async {
+      final workoutId = await workouts.ensureWorkout(day);
+      return workouts.addExercise(workoutId: workoutId, exerciseId: exerciseId);
+    }
+
+    final completeId = await addEntry(completeDay);
+    final completeSets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(completeId))).get();
+    await workouts.startWorkout(
+      (await workouts.getDay(completeDay))!.workout.id,
+    );
+    for (final set in completeSets) {
+      await workouts.toggleSet(set.id);
+    }
+    await workouts.finishWorkout(
+      (await workouts.getDay(completeDay))!.workout.id,
+    );
+
+    final historicalId = await addEntry(historicalDay);
+    final historicalSets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(historicalId))).get();
+    final historicalWorkout = (await workouts.getDay(historicalDay))!.workout;
+    await workouts.startWorkout(historicalWorkout.id);
+    for (final set in historicalSets) {
+      await workouts.toggleSet(set.id);
+    }
+
+    final partialId = await addEntry(partialDay);
+    final partialWorkout = (await workouts.getDay(partialDay))!.workout;
+    await workouts.startWorkout(partialWorkout.id);
+    final partialSet = (await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(partialId))).get()).first;
+    await workouts.toggleSet(partialSet.id);
+    await workouts.finishWorkout(partialWorkout.id);
+
+    final unfinishedId = await addEntry(unfinishedDay);
+    final unfinishedWorkout = (await workouts.getDay(unfinishedDay))!.workout;
+    await workouts.startWorkout(unfinishedWorkout.id);
+    final unfinishedSets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(unfinishedId))).get();
+    for (final set in unfinishedSets) {
+      await workouts.toggleSet(set.id);
+    }
+
+    final emptyId = await addEntry(emptyDay);
+    final emptyWorkout = (await workouts.getDay(emptyDay))!.workout;
+    await workouts.startWorkout(emptyWorkout.id);
+    final emptySets = await (db.select(
+      db.workoutSets,
+    )..where((set) => set.workoutExerciseId.equals(emptyId))).get();
+    for (final set in emptySets) {
+      await workouts.removeSet(set.id);
+    }
+    await workouts.finishWorkout(emptyWorkout.id);
+
+    expect(await workouts.watchCompletedWorkoutDays().first, {
+      completeDay,
+      historicalDay,
+    });
+  });
 }

@@ -144,13 +144,12 @@ class ProgramSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: kLine),
                   Row(
                     children: [
                       Expanded(
                         child: NotebookButton(
                           label: 'Добавить в тренировку',
-                          filled: true,
+                          variant: NotebookButtonVariant.primary,
                           onPressed: items.isEmpty
                               ? null
                               : () => _apply(context, ref),
@@ -158,21 +157,19 @@ class ProgramSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  SizedBox(
-                    height: 2 * kLine,
-                    child: Center(
-                      child: TextButton.icon(
-                        onPressed: () => _confirmDelete(context, ref),
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: AppColors.red,
-                        ),
-                        label: LineText(
-                          'Удалить программу',
-                          style: AppText.body(16, color: AppColors.red),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NotebookButton(
+                          label: 'Удалить программу',
+                          icon: Icons.delete_outline,
+                          variant: NotebookButtonVariant.danger,
+                          onPressed: () async {
+                            await _confirmDelete(context, ref);
+                          },
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -283,51 +280,61 @@ class _ItemRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(programRepositoryProvider);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: AppMetrics.notebookButtonHeight,
-      ),
+    return LineSnap(
+      minLines: 2,
       child: Row(
         children: [
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _edit(context, repo),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: LineText(
-                      item.exercise.name,
-                      style: AppText.body(19),
-                    ),
+              child: SizedBox(
+                height: 2 * kLine,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: LineText(
+                          item.exercise.name,
+                          style: AppText.body(19),
+                        ),
+                      ),
+                      const SizedBox(width: AppMetrics.space6),
+                      LineText(item.summary, style: AppText.hand(26)),
+                    ],
                   ),
-                  const SizedBox(width: AppMetrics.space6),
-                  LineText(item.summary, style: AppText.hand(26)),
-                ],
+                ),
               ),
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Arrow(
-                icon: Icons.keyboard_arrow_up,
-                enabled: !isFirst,
-                onTap: () => repo.moveItem(item.entry.id, -1),
-              ),
-              _Arrow(
-                icon: Icons.keyboard_arrow_down,
-                enabled: !isLast,
-                onTap: () => repo.moveItem(item.entry.id, 1),
-              ),
-            ],
+          Transform.translate(
+            offset: const Offset(0, -kLine / 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Arrow(
+                  icon: Icons.keyboard_arrow_up,
+                  enabled: !isFirst,
+                  onTap: () => repo.moveItem(item.entry.id, -1),
+                ),
+                _Arrow(
+                  icon: Icons.keyboard_arrow_down,
+                  enabled: !isLast,
+                  onTap: () => repo.moveItem(item.entry.id, 1),
+                ),
+              ],
+            ),
           ),
-          IconButton(
-            tooltip: 'Убрать',
-            onPressed: () => repo.removeItem(item.entry.id),
-            icon: const Icon(Icons.close),
-            color: AppColors.red,
+          Transform.translate(
+            offset: const Offset(0, -kLine / 2),
+            child: IconButton(
+              tooltip: 'Убрать',
+              onPressed: () => repo.removeItem(item.entry.id),
+              icon: const Icon(Icons.close),
+              color: AppColors.red,
+            ),
           ),
         ],
       ),

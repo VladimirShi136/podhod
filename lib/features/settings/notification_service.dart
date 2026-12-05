@@ -87,7 +87,11 @@ class NotificationService {
           ? await android.requestNotificationsPermission() ?? true
           : await ios?.requestPermissions(alert: true, sound: true) ?? true;
       _notificationsGranted = granted;
-      return granted;
+      if (!granted || android == null) return granted;
+
+      final exactAlarmsGranted =
+          await android.requestExactAlarmsPermission() ?? false;
+      return exactAlarmsGranted;
     } catch (e) {
       _notificationsGranted = false;
       debugPrint('Разрешение на уведомления: $e');
@@ -130,7 +134,7 @@ class NotificationService {
           // поэтому часовой пояс определять отдельно не нужно.
           scheduledDate: tz.TZDateTime.from(r.at, tz.UTC),
           notificationDetails: _reminderDetails,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         );
       }
     } catch (e) {
@@ -163,13 +167,29 @@ class NotificationService {
         debugPrint('Уведомления отдыха отключены в настройках устройства');
         return;
       }
+      var scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null &&
+          await android.canScheduleExactNotifications() != true) {
+        final exactGranted =
+            await android.requestExactAlarmsPermission() ?? false;
+        if (!exactGranted) {
+          scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+          debugPrint(
+            'Точные будильники запрещены; таймер отдыха запланирован неточно',
+          );
+        }
+      }
       await _plugin.zonedSchedule(
         id: _restTimerId,
         title: 'Отдых закончен',
         body: 'Пора к следующему подходу.',
         scheduledDate: tz.TZDateTime.from(endsAt, tz.UTC),
         notificationDetails: _restDetails(sound),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: scheduleMode,
       );
     } catch (e) {
       debugPrint('Не удалось запланировать окончание отдыха: $e');

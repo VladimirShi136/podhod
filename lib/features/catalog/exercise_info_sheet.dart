@@ -107,20 +107,20 @@ class ExerciseInfoSheet extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: kLine),
                   child: Row(
                     children: [
-                      TextButton.icon(
-                        onPressed: () => _edit(context, ref, ex),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: LineText('Изменить', style: AppText.body(16)),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _delete(context, ref, ex),
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: AppColors.red,
+                      Expanded(
+                        child: NotebookButton(
+                          label: 'Изменить',
+                          icon: Icons.edit_outlined,
+                          onPressed: () => _edit(context, ref, ex),
                         ),
-                        label: LineText(
-                          'Удалить',
-                          style: AppText.body(16, color: AppColors.red),
+                      ),
+                      const SizedBox(width: AppMetrics.space6),
+                      Expanded(
+                        child: NotebookButton(
+                          label: 'Удалить',
+                          icon: Icons.delete_outline,
+                          variant: NotebookButtonVariant.danger,
+                          onPressed: () => _delete(context, ref, ex),
                         ),
                       ),
                     ],
@@ -151,7 +151,7 @@ class ExerciseInfoSheet extends ConsumerWidget {
                 Expanded(
                   child: NotebookButton(
                     label: 'В сегодня',
-                    filled: true,
+                    variant: NotebookButtonVariant.primary,
                     onPressed: () async {
                       final workouts = ref.read(workoutRepositoryProvider);
                       final id = await workouts.ensureWorkout(

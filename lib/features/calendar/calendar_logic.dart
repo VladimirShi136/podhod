@@ -45,21 +45,23 @@ List<DateTime?> monthCells(DateTime month) {
   return (dayKey(first), dayKey(last));
 }
 
-/// Дни прошедших тренировок, в которых не было выполненных подходов.
+/// Дни прошедших тренировок, которые не были завершены полностью.
 Set<String> missedWorkoutDays(
   Iterable<String> workoutDays,
-  Iterable<String> activeDays,
+  Iterable<String> completedDays,
   String today,
 ) {
-  final active = activeDays.toSet();
+  final completed = completedDays.toSet();
   return {
     for (final day in workoutDays)
-      if (day.compareTo(today) < 0 && !active.contains(day)) day,
+      if (day.compareTo(today) < 0 && !completed.contains(day)) day,
   };
 }
 
-/// Сколько дней с выполненными подходами в месяце.
-int activeInMonth(Iterable<String> activeDays, DateTime month) {
+/// Сколько полностью завершённых тренировок в месяце.
+int activeInMonth(Iterable<String> completedDays, DateTime month) {
   final (from, to) = monthRange(month);
-  return activeDays.where((d) => d.compareTo(from) >= 0 && d.compareTo(to) <= 0).length;
+  return completedDays
+      .where((d) => d.compareTo(from) >= 0 && d.compareTo(to) <= 0)
+      .length;
 }

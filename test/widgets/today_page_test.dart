@@ -444,7 +444,10 @@ void main() {
       of: find.text('Вернуться к сегодняшнему дню'),
       matching: find.byType(NotebookButton),
     );
-    expect(tester.widget<NotebookButton>(returnButton).filled, isTrue);
+    expect(
+      tester.widget<NotebookButton>(returnButton).variant,
+      NotebookButtonVariant.primary,
+    );
   });
 
   testWidgets('в будущем дне есть пустая строка перед добавлением', (
@@ -713,15 +716,65 @@ void main() {
       of: bottomSheet,
       matching: find.byType(SetBubble),
     );
+    final firstSetRow = find
+        .ancestor(
+          of: firstSetBubble.first,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 2 * kLine,
+          ),
+        )
+        .first;
     expect(
       (tester.getCenter(firstSetBubble.first).dy -
               tester.getCenter(firstSetValue.first).dy)
           .abs(),
       lessThan(1),
     );
+    expect(
+      tester.getCenter(firstSetBubble.first).dy,
+      closeTo(tester.getTopLeft(firstSetRow).dy + kLine / 2, 1),
+    );
+    final firstSetRowRect = tester.getRect(firstSetRow);
+    final firstSetCircle = find.descendant(
+      of: firstSetBubble.first,
+      matching: find.byType(Container),
+    );
+    expect(
+      tester.getCenter(firstSetCircle).dx,
+      closeTo(
+        firstSetRowRect.left +
+            kLine / 2 +
+            tester.getSize(firstSetBubble.first).width / 2,
+        1,
+      ),
+    );
+    final deleteSetButton = find.descendant(
+      of: firstSetRow,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Удалить подход',
+      ),
+    );
+    final addRepButton = find.descendant(
+      of: firstSetRow,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Больше',
+      ),
+    );
+    expect(
+      tester.getRect(deleteSetButton).right,
+      closeTo(firstSetRowRect.right - kLine / 2, 1),
+    );
+    expect(
+      tester.getCenter(firstSetValue.first).dx,
+      closeTo(tester.getRect(addRepButton).left - 40, 1),
+    );
     final removeNotebookButton = find.ancestor(
       of: removeButton,
       matching: find.byType(NotebookButton),
+    );
+    expect(
+      tester.widget<NotebookButton>(removeNotebookButton).variant,
+      NotebookButtonVariant.danger,
     );
     final addNotebookButton = find.ancestor(
       of: addButton,

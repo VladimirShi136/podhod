@@ -42,8 +42,14 @@ final activeDaysProvider = StreamProvider<List<String>>((ref) {
   return ref.watch(workoutRepositoryProvider).watchActiveDays();
 });
 
+/// Дни с полностью выполненными и завершёнными тренировками.
+final completedWorkoutDaysProvider = StreamProvider<Set<String>>((ref) {
+  return ref.watch(workoutRepositoryProvider).watchCompletedWorkoutDays();
+});
+
 final streakProvider = Provider<int>((ref) {
-  final days = ref.watch(activeDaysProvider).value ?? const <String>[];
+  final days =
+      ref.watch(completedWorkoutDaysProvider).value ?? const <String>{};
   return currentStreak(days, DateTime.now());
 });
 

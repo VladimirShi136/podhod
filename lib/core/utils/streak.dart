@@ -1,11 +1,11 @@
 import 'day_key.dart';
 
-/// Серия дней подряд с выполненными подходами.
+/// Серия дней подряд с полностью выполненными и завершёнными тренировками.
 ///
-/// [activeDays] — дни («ГГГГ-ММ-ДД»), в которые выполнен хотя бы один подход.
+/// [completedDays] — дни («ГГГГ-ММ-ДД») завершённых тренировок.
 /// Если сегодня тренировки ещё не было, серия не обрывается: считаем от вчера.
-int currentStreak(Iterable<String> activeDays, DateTime today) {
-  final days = activeDays.toSet();
+int currentStreak(Iterable<String> completedDays, DateTime today) {
+  final days = completedDays.toSet();
   var cursor = DateTime(today.year, today.month, today.day);
   if (!days.contains(dayKey(cursor))) cursor = _previousDay(cursor);
 

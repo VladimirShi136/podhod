@@ -14,6 +14,12 @@ import 'calendar_logic.dart';
 import 'calendar_providers.dart';
 
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const _partialGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [AppColors.green, AppColors.red],
+  stops: [0.5, 0.5],
+);
 
 /// Календарь — «оглавление тетради»: дни с тренировками отмечены,
 /// нажатие на день открывает его на странице «Сегодня».
@@ -25,13 +31,23 @@ class CalendarPage extends ConsumerWidget {
     final month = ref.watch(calendarMonthProvider);
     final workoutDays =
         ref.watch(monthWorkoutDaysProvider(month)).value ?? const <String>{};
-    final activeDays = ref.watch(activeDaysProvider).value ?? const <String>[];
-    final done = activeDays.toSet();
+    final completedDays =
+        ref.watch(completedWorkoutDaysProvider).value ?? const <String>{};
+    final partiallyCompletedDays =
+        ref.watch(monthPartiallyCompletedWorkoutDaysProvider(month)).value ??
+        const <String>{};
     final selected = ref.watch(selectedDayProvider);
     final todayKey = dayKey(DateTime.now());
-    final missedDays = missedWorkoutDays(workoutDays, activeDays, todayKey);
+    final missedDays = missedWorkoutDays(workoutDays, completedDays, todayKey);
     final cells = monthCells(month);
-    final count = activeInMonth(activeDays, month);
+    final totalCount = workoutDays.length;
+    final completedInMonth = workoutDays.intersection(completedDays);
+    final partialInMonth = workoutDays
+        .intersection(partiallyCompletedDays)
+        .difference(completedInMonth);
+    final completedCount = completedInMonth.length;
+    final partialCount = partialInMonth.length;
+    final notDoneCount = totalCount - completedCount - partialCount;
     final streak = ref.watch(streakProvider);
 
     return SingleChildScrollView(
@@ -118,7 +134,17 @@ class CalendarPage extends ConsumerWidget {
                                   ),
                               isDone:
                                   cells[row * 7 + col] != null &&
-                                  done.contains(dayKey(cells[row * 7 + col]!)),
+                                  completedDays.contains(
+                                    dayKey(cells[row * 7 + col]!),
+                                  ),
+                              isPartial:
+                                  cells[row * 7 + col] != null &&
+                                  !completedDays.contains(
+                                    dayKey(cells[row * 7 + col]!),
+                                  ) &&
+                                  partiallyCompletedDays.contains(
+                                    dayKey(cells[row * 7 + col]!),
+                                  ),
                               isMissed:
                                   cells[row * 7 + col] != null &&
                                   missedDays.contains(
@@ -145,27 +171,37 @@ class CalendarPage extends ConsumerWidget {
             ),
           ),
           LineText(
-            count == 0
-                ? 'В этом месяце тренировок пока нет'
-                : 'В месяце: $count ${plural(count, 'тренировка', 'тренировки', 'тренировок')}',
+            'В месяце: $totalCount '
+            '${plural(totalCount, 'тренировка', 'тренировки', 'тренировок')}',
             style: AppText.body(18),
           ),
-          if (streak > 0)
-            LineText(
-              'Серия: $streak ${plural(streak, 'день', 'дня', 'дней')} подряд',
-              style: AppText.body(16),
-            ),
+          LineText('Выполнено: $completedCount', style: AppText.body(16)),
+          LineText('Не выполнено: $notDoneCount', style: AppText.body(16)),
+          LineText('Не завершено: $partialCount', style: AppText.body(16)),
+          LineText(
+            'Серия: $streak ${plural(streak, 'день', 'дня', 'дней')} подряд',
+            style: AppText.body(16),
+          ),
           // легенда: каждая её строка — одна строка тетради
           const Wrap(
             spacing: AppMetrics.space14,
             runSpacing: 0,
             children: [
-              _Legend(color: AppColors.accent, text: 'выполнено'),
-              _Legend(color: null, text: 'запланировано'),
-              _Legend(color: AppColors.red, text: 'пропущено'),
-              _Legend(color: AppColors.green, text: 'сегодня', ring: true),
+              _Legend(color: AppColors.green, text: 'выполнено'),
+              _Legend(
+                color: null,
+                gradient: _partialGradient,
+                text: 'не завершено',
+              ),
               _Legend(
                 color: AppColors.green,
+                text: 'запланировано',
+                ring: true,
+              ),
+              _Legend(color: AppColors.red, text: 'пропущено'),
+              _Legend(color: AppColors.ink, text: 'сегодня', ring: true),
+              _Legend(
+                color: AppColors.accent,
                 text: 'открыт на «Сегодня»',
                 underline: true,
               ),
@@ -210,6 +246,7 @@ class _DayCell extends StatelessWidget {
     required this.date,
     required this.hasWorkout,
     required this.isDone,
+    required this.isPartial,
     required this.isMissed,
     required this.isToday,
     required this.isSelected,
@@ -219,6 +256,7 @@ class _DayCell extends StatelessWidget {
   final DateTime? date;
   final bool hasWorkout;
   final bool isDone;
+  final bool isPartial;
   final bool isMissed;
   final bool isToday;
   final bool isSelected;
@@ -229,15 +267,20 @@ class _DayCell extends StatelessWidget {
     final d = date;
     if (d == null) return const SizedBox.shrink();
 
-    final Color? fill = isMissed
+    final Color? fill = isPartial
+        ? null
+        : isMissed
         ? AppColors.red
         : isDone
-        ? AppColors.accent
-        : null;
-    final Color borderColor = isToday
         ? AppColors.green
-        : hasWorkout
+        : null;
+    final Gradient? gradient = isPartial ? _partialGradient : null;
+    final Color borderColor = isToday
         ? AppColors.ink
+        : isDone || isPartial || isMissed
+        ? AppColors.ink
+        : hasWorkout
+        ? AppColors.green
         : Colors.transparent;
     final number = '${d.day}';
     final numberStyle = AppText.hand(isSelected ? 28 : 24);
@@ -261,6 +304,7 @@ class _DayCell extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: fill,
+                        gradient: gradient,
                         border: Border.all(
                           color: borderColor,
                           width: isToday ? 2.5 : 1.6,
@@ -296,7 +340,7 @@ class _DayCell extends StatelessWidget {
                         style: numberStyle.copyWith(
                           color: Colors.transparent,
                           decoration: TextDecoration.underline,
-                          decorationColor: AppColors.green,
+                          decorationColor: AppColors.accent,
                           decorationThickness:
                               AppMetrics.calendarUnderlineThickness,
                         ),
@@ -316,12 +360,14 @@ class _Legend extends StatelessWidget {
   const _Legend({
     required this.color,
     required this.text,
+    this.gradient,
     this.ring = false,
     this.underline = false,
   });
 
   final Color? color;
   final String text;
+  final Gradient? gradient;
   final bool ring;
   final bool underline;
 
@@ -348,6 +394,7 @@ class _Legend extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: ring ? null : color,
+                gradient: gradient,
                 border: Border.all(
                   color: ring ? color! : AppColors.ink,
                   width: ring ? 2.5 : 1.4,

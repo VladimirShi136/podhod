@@ -268,7 +268,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                           Expanded(
                             child: NotebookButton(
                               label: 'В сегодня',
-                              filled: true,
+                              variant: NotebookButtonVariant.primary,
                               onPressed: _addSelectedToday,
                             ),
                           ),

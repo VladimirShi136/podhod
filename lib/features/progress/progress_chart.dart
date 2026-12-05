@@ -336,7 +336,7 @@ class _ChartPainter extends CustomPainter {
       final isRecord = i == recordIndex && points.length > 1;
       final isSelected = i == selectedIndex;
       if (isSelected) {
-        canvas.drawCircle(layout.at(i), 9, Paint()..color = AppColors.paper);
+        canvas.drawCircle(layout.at(i), 9, Paint()..color = AppColors.accent);
       }
       canvas.drawCircle(
         layout.at(i),

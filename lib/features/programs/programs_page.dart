@@ -72,7 +72,7 @@ class ProgramsPage extends ConsumerWidget {
               const SizedBox(height: kLine),
               NotebookButton(
                 label: '📖 Каталог упражнений',
-                textColor: AppColors.red,
+                variant: NotebookButtonVariant.success,
                 onPressed: () {
                   final scope = NotebookScope.of(context);
                   showCatalog(
@@ -88,7 +88,7 @@ class ProgramsPage extends ConsumerWidget {
               ),
               NotebookButton(
                 label: '+ Новая программа',
-                filled: true,
+                variant: NotebookButtonVariant.primary,
                 onPressed: () async {
                   final name = await askText(
                     context,

@@ -185,8 +185,7 @@ class ExerciseSheet extends ConsumerWidget {
                   child: NotebookButton(
                     label: 'Убрать из тренировки',
                     icon: Icons.delete_outline,
-                    textColor: AppColors.red,
-                    borderColor: AppColors.red,
+                    variant: NotebookButtonVariant.danger,
                     onPressed: () async {
                       final ok = await confirmExerciseRemoval(
                         context,
@@ -243,65 +242,79 @@ class _SetEditor extends ConsumerWidget {
 
     return SizedBox(
       height: 2 * kLine,
-      child: Row(
-        children: [
-          SetBubble(
-            number: index + 1,
-            done: set.done,
-            size: 28,
-            enabled: canToggleSet,
-            onTap: canToggleSet
-                ? () => toggleSetWithRest(
-                    ref,
-                    set,
-                    day,
-                    workoutStartedAt: workoutStartedAt,
-                  )
-                : null,
-          ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Меньше',
-            onPressed: () => save(value - step),
-            icon: const Icon(Icons.remove_circle_outline),
-            color: AppColors.ink,
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () async {
-              final v = await askNumber(
-                context,
-                title: isTime ? 'Секунды' : 'Повторения',
-                initial: value,
-                suffix: isTime ? 'с' : null,
-              );
-              if (v != null) await save(v);
-            },
-            child: SizedBox(
-              width: 80,
-              height: 2 * kLine,
-              child: Center(
-                child: LineText(
-                  isTime ? '$value с' : '$value',
-                  textAlign: TextAlign.center,
-                  style: AppText.hand(32),
-                ),
+      child: Transform.translate(
+        offset: const Offset(0, -kLine / 2),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: kLine / 2),
+              child: SetBubble(
+                number: index + 1,
+                done: set.done,
+                size: 28,
+                enabled: canToggleSet,
+                onTap: canToggleSet
+                    ? () => toggleSetWithRest(
+                        ref,
+                        set,
+                        day,
+                        workoutStartedAt: workoutStartedAt,
+                      )
+                    : null,
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Больше',
-            onPressed: () => save(value + step),
-            icon: const Icon(Icons.add_circle_outline),
-            color: AppColors.ink,
-          ),
-          IconButton(
-            tooltip: 'Удалить подход',
-            onPressed: () => repo.removeSet(set.id),
-            icon: const Icon(Icons.close),
-            color: AppColors.red,
-          ),
-        ],
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.only(right: kLine / 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Меньше',
+                    onPressed: () => save(value - step),
+                    icon: const Icon(Icons.remove_circle_outline),
+                    color: AppColors.ink,
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      final v = await askNumber(
+                        context,
+                        title: isTime ? 'Секунды' : 'Повторения',
+                        initial: value,
+                        suffix: isTime ? 'с' : null,
+                      );
+                      if (v != null) await save(v);
+                    },
+                    child: SizedBox(
+                      width: 80,
+                      height: 2 * kLine,
+                      child: Center(
+                        child: LineText(
+                          isTime ? '$value с' : '$value',
+                          textAlign: TextAlign.center,
+                          style: AppText.hand(32),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Больше',
+                    onPressed: () => save(value + step),
+                    icon: const Icon(Icons.add_circle_outline),
+                    color: AppColors.ink,
+                  ),
+                  IconButton(
+                    tooltip: 'Удалить подход',
+                    onPressed: () => repo.removeSet(set.id),
+                    icon: const Icon(Icons.close),
+                    color: AppColors.red,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
