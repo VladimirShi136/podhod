@@ -4,6 +4,7 @@ import '../../features/calendar/calendar_logic.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
+import 'notebook_widgets.dart';
 
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
@@ -54,15 +55,12 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
           children: [
             Row(
               children: [
-                IconButton(
+                NotebookCircleButton(
+                  icon: Icons.chevron_left,
                   tooltip: 'Предыдущий месяц',
                   onPressed: () =>
                       setState(() => _month = addMonths(_month, -1)),
-                  icon: const Icon(
-                    Icons.chevron_left,
-                    size: AppMetrics.datePickerNavigationIconSize,
-                  ),
-                  color: AppColors.ink,
+                  iconSize: AppMetrics.datePickerNavigationIconSize,
                 ),
                 Expanded(
                   child: Text(
@@ -71,15 +69,12 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
                     style: AppText.hand(28),
                   ),
                 ),
-                IconButton(
+                NotebookCircleButton(
+                  icon: Icons.chevron_right,
                   tooltip: 'Следующий месяц',
                   onPressed: () =>
                       setState(() => _month = addMonths(_month, 1)),
-                  icon: const Icon(
-                    Icons.chevron_right,
-                    size: AppMetrics.datePickerNavigationIconSize,
-                  ),
-                  color: AppColors.ink,
+                  iconSize: AppMetrics.datePickerNavigationIconSize,
                 ),
               ],
             ),
@@ -90,8 +85,10 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
                     child: Center(
                       child: Text(
                         w,
-                        style: AppText.body(13,
-                            color: AppColors.ink.withValues(alpha: 0.6)),
+                        style: AppText.body(
+                          13,
+                          color: AppColors.ink.withValues(alpha: 0.6),
+                        ),
                       ),
                     ),
                   ),
@@ -112,8 +109,9 @@ class _DayPickerDialogState extends State<_DayPickerDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 TextButton(
-                  onPressed: () => Navigator.of(context)
-                      .pop(DateTime(today.year, today.month, today.day)),
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .pop(DateTime(today.year, today.month, today.day)),
                   child: Text('Сегодня', style: AppText.body(17)),
                 ),
                 TextButton(

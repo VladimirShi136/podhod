@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
+import 'notebook_widgets.dart';
 
 /// Выбор времени суток в стиле тетради. Возвращает минуты от полуночи
 /// или null, если окно закрыли.
@@ -35,18 +36,18 @@ class _TimeDialogState extends State<_TimeDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
+        NotebookCircleButton(
+          icon: Icons.keyboard_arrow_up,
           tooltip: '$label: больше',
           onPressed: onUp,
-          icon: const Icon(Icons.keyboard_arrow_up, size: 36),
-          color: AppColors.ink,
+          iconSize: 36,
         ),
         Text(value.toString().padLeft(2, '0'), style: AppText.hand(56)),
-        IconButton(
+        NotebookCircleButton(
+          icon: Icons.keyboard_arrow_down,
           tooltip: '$label: меньше',
           onPressed: onDown,
-          icon: const Icon(Icons.keyboard_arrow_down, size: 36),
-          color: AppColors.ink,
+          iconSize: 36,
         ),
       ],
     );
@@ -68,9 +69,7 @@ class _TimeDialogState extends State<_TimeDialog> {
             () => setState(() => _hour = (_hour + 23) % 24),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppMetrics.space8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppMetrics.space8),
             child: Text(':', style: AppText.hand(56)),
           ),
           _column(

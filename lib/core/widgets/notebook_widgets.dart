@@ -3,8 +3,157 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
+import 'paper_lines.dart';
 
 enum NotebookButtonVariant { outlined, primary, success, danger }
+
+/// Круглая кнопка для действий с иконкой или короткой подписью.
+class NotebookCircleButton extends StatelessWidget {
+  const NotebookCircleButton({
+    super.key,
+    this.icon,
+    this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.size = 48,
+    this.width,
+    this.height,
+    this.iconSize = 24,
+    this.color = AppColors.ink,
+    this.backgroundColor = Colors.transparent,
+    this.borderColor,
+    this.borderWidth = 2,
+    this.elevation = 0,
+  }) : assert((icon == null) != (label == null));
+
+  const NotebookCircleButton.ink({
+    super.key,
+    this.icon,
+    this.label,
+    required this.tooltip,
+    required this.onPressed,
+    Color color = AppColors.ink,
+    this.size = 40,
+    this.width,
+    this.height,
+  }) : assert((icon == null) != (label == null)),
+       iconSize = 22,
+       color = color,
+       backgroundColor = AppColors.paper,
+       borderColor = color,
+       borderWidth = 2,
+       elevation = 1.5;
+
+  final IconData? icon;
+  final String? label;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final double size;
+  final double? width;
+  final double? height;
+  final double iconSize;
+  final Color color;
+  final Color backgroundColor;
+  final Color? borderColor;
+  final double borderWidth;
+  final double elevation;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = CircleBorder(
+      side: borderColor == null
+          ? BorderSide.none
+          : BorderSide(color: borderColor!, width: borderWidth),
+    );
+    final content = icon == null
+        ? Text(label!, style: AppText.body(15, color: color))
+        : Icon(icon, size: iconSize, color: color);
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: backgroundColor,
+        shape: shape,
+        elevation: elevation,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: shape,
+          child: SizedBox(
+            width: width ?? size,
+            height: height ?? size,
+            child: Center(child: content),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Переключатель приложения, центрированный в две строки тетради.
+class NotebookSwitchTile extends StatelessWidget {
+  const NotebookSwitchTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 2 * kLine,
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: LineText(label, style: AppText.body(19)),
+        value: value,
+        activeThumbColor: AppColors.ink,
+        onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+/// Выбор с компактным оформлением, используемым в тетрадных настройках.
+class NotebookChoiceChip extends StatelessWidget {
+  const NotebookChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    this.compact = false,
+    this.selectedColor = AppColors.accent,
+    this.backgroundColor = AppColors.paper,
+  });
+
+  final Widget label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+  final bool compact;
+  final Color selectedColor;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: label,
+      selected: selected,
+      selectedColor: selectedColor,
+      backgroundColor: backgroundColor,
+      materialTapTargetSize: compact
+          ? MaterialTapTargetSize.shrinkWrap
+          : MaterialTapTargetSize.padded,
+      visualDensity: compact
+          ? const VisualDensity(vertical: AppMetrics.compactVisualDensity)
+          : null,
+      onSelected: onSelected,
+    );
+  }
+}
 
 /// Кнопка с «нарисованными от руки» неровными скруглениями.
 class NotebookButton extends StatelessWidget {

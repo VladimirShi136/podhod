@@ -750,15 +750,11 @@ void main() {
     );
     final deleteSetButton = find.descendant(
       of: firstSetRow,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.tooltip == 'Удалить подход',
-      ),
+      matching: find.byTooltip('Удалить подход'),
     );
     final addRepButton = find.descendant(
       of: firstSetRow,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is IconButton && widget.tooltip == 'Больше',
-      ),
+      matching: find.byTooltip('Больше'),
     );
     expect(
       tester.getRect(deleteSetButton).right,

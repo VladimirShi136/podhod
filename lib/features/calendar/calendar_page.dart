@@ -6,6 +6,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
+import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../notebook/notebook_scope.dart';
 import '../../notebook/page_header.dart';
@@ -68,11 +69,14 @@ class CalendarPage extends ConsumerWidget {
                   height: kLine,
                   child: Row(
                     children: [
-                      _NavButton(
+                      NotebookCircleButton(
                         icon: Icons.chevron_left,
                         tooltip: 'Предыдущий месяц',
-                        onTap: () =>
+                        onPressed: () =>
                             ref.read(calendarMonthProvider.notifier).shift(-1),
+                        width: AppMetrics.calendarNavButtonSize,
+                        height: kLine,
+                        iconSize: 26,
                       ),
                       Expanded(
                         child: GestureDetector(
@@ -90,11 +94,14 @@ class CalendarPage extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      _NavButton(
+                      NotebookCircleButton(
                         icon: Icons.chevron_right,
                         tooltip: 'Следующий месяц',
-                        onTap: () =>
+                        onPressed: () =>
                             ref.read(calendarMonthProvider.notifier).shift(1),
+                        width: AppMetrics.calendarNavButtonSize,
+                        height: kLine,
+                        iconSize: 26,
                       ),
                     ],
                   ),
@@ -210,33 +217,6 @@ class CalendarPage extends ConsumerWidget {
           const SizedBox(height: kLine),
         ],
       ),
-    );
-  }
-}
-
-class _NavButton extends StatelessWidget {
-  const _NavButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(
-        width: AppMetrics.calendarNavButtonSize,
-        height: kLine,
-      ),
-      icon: Icon(icon, size: 26),
-      color: AppColors.ink,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
@@ -174,12 +175,10 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.only(right: AppMetrics.space6),
-      child: ChoiceChip(
+      child: NotebookChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: AppColors.accent,
-        backgroundColor: AppColors.paper,
       ),
     );
   }
@@ -233,10 +232,9 @@ class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
               spacing: AppMetrics.space6,
               children: [
                 for (final g in MuscleGroup.values)
-                  ChoiceChip(
+                  NotebookChoiceChip(
                     label: Text(g.label, style: AppText.body(14)),
                     selected: _group == g,
-                    selectedColor: AppColors.accent,
                     onSelected: (_) => setState(() => _group = g),
                   ),
               ],
@@ -246,10 +244,9 @@ class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
               spacing: AppMetrics.space6,
               children: [
                 for (final k in ExerciseKind.values)
-                  ChoiceChip(
+                  NotebookChoiceChip(
                     label: Text(k.label, style: AppText.body(14)),
                     selected: _kind == k,
-                    selectedColor: AppColors.accent,
                     onSelected: (_) => setState(() => _kind = k),
                   ),
               ],

@@ -131,6 +131,16 @@ class PaperPageState extends State<PaperPage>
     if (_pullAxisResolved) _startOverscrollReset();
   }
 
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    final positions = _scroll.positions;
+    if (positions.length != 1) return;
+    final position = positions.single;
+    final target = (position.pixels - details.delta.dy)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if (target != position.pixels) _scroll.jumpTo(target);
+  }
+
   @override
   void dispose() {
     _overscrollReset.removeListener(_updateOverscrollReset);
@@ -143,25 +153,32 @@ class PaperPageState extends State<PaperPage>
   Widget build(BuildContext context) {
     return NotificationListener<ScrollNotification>(
       onNotification: _onScrollNotification,
-      child: Listener(
-        onPointerDown: _onPointerDown,
-        onPointerMove: _onPointerMove,
-        onPointerUp: _onPointerEnd,
-        onPointerCancel: _onPointerEnd,
-        child: RepaintBoundary(
-          child: SizedBox.expand(
-            child: CustomPaint(
-              painter: PaperPainter(scroll: _scroll),
-              child: PrimaryScrollController(
-                controller: _scroll,
-                // на любой платформе, не только на телефонах
-                automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-                child: ScrollConfiguration(
-                  behavior: PaperScrollBehavior(
-                    shouldLockUserOffset: () =>
-                        _pullPointer != null && _pullAxisResolved,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: _onVerticalDragUpdate,
+        child: Listener(
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerEnd,
+          onPointerCancel: _onPointerEnd,
+          child: RepaintBoundary(
+            child: SizedBox.expand(
+              child: CustomPaint(
+                painter: PaperPainter(scroll: _scroll),
+                child: PrimaryScrollController(
+                  controller: _scroll,
+                  // на любой платформе, не только на телефонах
+                  automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+                  child: ScrollConfiguration(
+                    behavior: PaperScrollBehavior(
+                      shouldLockUserOffset: () =>
+                          _pullPointer != null && _pullAxisResolved,
+                    ),
+                    child: Padding(
+                      padding: widget.padding,
+                      child: widget.child,
+                    ),
                   ),
-                  child: Padding(padding: widget.padding, child: widget.child),
                 ),
               ),
             ),

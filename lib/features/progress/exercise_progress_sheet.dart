@@ -9,6 +9,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
+import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/enums.dart';
 import 'progress_chart.dart';
@@ -101,16 +102,14 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
                 child: Wrap(
                   spacing: AppMetrics.space8,
                   children: [
-                    ChoiceChip(
+                    NotebookChoiceChip(
                       label: Text('Лучший подход', style: AppText.body(15)),
                       selected: !_showTotal,
-                      selectedColor: AppColors.accent,
                       onSelected: (_) => setState(() => _showTotal = false),
                     ),
-                    ChoiceChip(
+                    NotebookChoiceChip(
                       label: Text('Всего за день', style: AppText.body(15)),
                       selected: _showTotal,
-                      selectedColor: AppColors.accent,
                       onSelected: (_) => setState(() => _showTotal = true),
                     ),
                   ],

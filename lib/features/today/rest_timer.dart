@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/notebook_sheet.dart';
 
 import 'package:flutter/services.dart';
@@ -309,24 +310,24 @@ class _RestStopwatchOverlayState extends ConsumerState<RestStopwatchOverlay> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!finished) ...[
-                _InkCircleButton(
+                NotebookCircleButton.ink(
                   label: '−15',
                   tooltip: 'Минус 15 секунд',
-                  onTap: () => notifier.adjust(-15),
+                  onPressed: () => notifier.adjust(-15),
                 ),
                 const SizedBox(width: AppMetrics.space6),
-                _InkCircleButton(
+                NotebookCircleButton.ink(
                   label: '+15',
                   tooltip: 'Плюс 15 секунд',
-                  onTap: () => notifier.adjust(15),
+                  onPressed: () => notifier.adjust(15),
                 ),
                 const SizedBox(width: AppMetrics.space6),
               ],
-              _InkCircleButton(
+              NotebookCircleButton.ink(
                 icon: Icons.close,
                 tooltip: finished ? 'Закрыть' : 'Пропустить отдых',
-                red: true,
-                onTap: notifier.stop,
+                color: AppColors.red,
+                onPressed: notifier.stop,
               ),
             ],
           ),
@@ -431,34 +432,34 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
                 children: [
                   if (resting) ...[
                     if (!finished) ...[
-                      _InkCircleButton(
+                      NotebookCircleButton.ink(
                         label: '−15',
                         tooltip: 'Минус 15 секунд',
-                        onTap: () => notifier.adjust(-15),
+                        onPressed: () => notifier.adjust(-15),
                       ),
                       const SizedBox(width: AppMetrics.space6),
-                      _InkCircleButton(
+                      NotebookCircleButton.ink(
                         label: '+15',
                         tooltip: 'Плюс 15 секунд',
-                        onTap: () => notifier.adjust(15),
+                        onPressed: () => notifier.adjust(15),
                       ),
                       const SizedBox(width: AppMetrics.space6),
                     ],
-                    _InkCircleButton(
+                    NotebookCircleButton.ink(
                       icon: Icons.close,
                       tooltip: finished ? 'Закрыть' : 'Пропустить отдых',
-                      red: true,
-                      onTap: notifier.stop,
+                      color: AppColors.red,
+                      onPressed: notifier.stop,
                     ),
                   ] else ...[
-                    _InkCircleButton(
+                    NotebookCircleButton.ink(
                       icon: _exerciseStopwatch.isRunning
                           ? Icons.pause
                           : Icons.play_arrow,
                       tooltip: _exerciseStopwatch.isRunning
                           ? 'Приостановить секундомер'
                           : 'Запустить секундомер',
-                      onTap: () {
+                      onPressed: () {
                         setState(() {
                           if (_exerciseStopwatch.isRunning) {
                             _exerciseStopwatch.stop();
@@ -469,11 +470,11 @@ class _RestTimerBarState extends ConsumerState<RestTimerBar> {
                       },
                     ),
                     const SizedBox(width: AppMetrics.space6),
-                    _InkCircleButton(
+                    NotebookCircleButton.ink(
                       icon: Icons.refresh,
                       tooltip: 'Сбросить секундомер',
-                      red: true,
-                      onTap: () => setState(() {
+                      color: AppColors.red,
+                      onPressed: () => setState(() {
                         _exerciseStopwatch
                           ..stop()
                           ..reset();
@@ -514,13 +515,12 @@ Future<void> pickRestDefault(BuildContext context, WidgetRef ref) async {
               spacing: AppMetrics.space8,
               children: [
                 for (final p in restPresets)
-                  ChoiceChip(
+                  NotebookChoiceChip(
                     label: LineText(
                       p >= 60 && p % 60 == 0 ? '${p ~/ 60} мин' : '$p с',
                       style: AppText.body(17),
                     ),
                     selected: p == ref.read(restDurationProvider),
-                    selectedColor: AppColors.accent,
                     onSelected: (_) => Navigator.of(ctx).pop(p),
                   ),
               ],
@@ -708,49 +708,4 @@ class _StopwatchPainter extends CustomPainter {
       old.progress != progress ||
       old.finished != finished ||
       old.showProgress != showProgress;
-}
-
-/// Круглая кнопка, обведённая чернилами.
-class _InkCircleButton extends StatelessWidget {
-  const _InkCircleButton({
-    this.label,
-    this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.red = false,
-  });
-
-  final String? label;
-  final IconData? icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool red;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = red ? AppColors.red : AppColors.ink;
-    final shape = CircleBorder(side: BorderSide(color: color, width: 2));
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: AppColors.paper,
-        shape: shape,
-        elevation: 1.5,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Center(
-              child: icon != null
-                  ? Icon(icon, size: 22, color: color)
-                  : Text(label!, style: AppText.body(15, color: color)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

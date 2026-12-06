@@ -287,12 +287,10 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.only(right: AppMetrics.space6),
-      child: ChoiceChip(
+      child: NotebookChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: AppColors.accent,
-        backgroundColor: AppColors.paper,
       ),
     );
   }

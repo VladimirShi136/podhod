@@ -269,11 +269,10 @@ class _SetEditor extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
+                  NotebookCircleButton(
+                    icon: Icons.remove_circle_outline,
                     tooltip: 'Меньше',
                     onPressed: () => save(value - step),
-                    icon: const Icon(Icons.remove_circle_outline),
-                    color: AppColors.ink,
                   ),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -298,16 +297,15 @@ class _SetEditor extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  IconButton(
+                  NotebookCircleButton(
+                    icon: Icons.add_circle_outline,
                     tooltip: 'Больше',
                     onPressed: () => save(value + step),
-                    icon: const Icon(Icons.add_circle_outline),
-                    color: AppColors.ink,
                   ),
-                  IconButton(
+                  NotebookCircleButton(
+                    icon: Icons.close,
                     tooltip: 'Удалить подход',
                     onPressed: () => repo.removeSet(set.id),
-                    icon: const Icon(Icons.close),
                     color: AppColors.red,
                   ),
                 ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_metrics.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/notebook_widgets.dart';
 import '../core/widgets/paper_lines.dart';
 import 'notebook_page_def.dart';
 import 'notebook_scope.dart';
@@ -46,19 +47,25 @@ class PageHeader extends StatelessWidget {
         if (showBack)
           Transform.translate(
             offset: const Offset(0, AppMetrics.pageHeaderButtonOffset),
-            child: _CircleButton(
+            child: NotebookCircleButton(
               icon: Icons.arrow_back,
               tooltip: 'Назад',
-              onTap: onBack ?? scope.goBack,
+              size: AppMetrics.pageHeaderButtonSize,
+              iconSize: AppMetrics.pageHeaderButtonIconSize,
+              borderColor: AppColors.ink,
+              onPressed: onBack ?? scope.goBack,
             ),
           )
         else if (showGear)
           Transform.translate(
             offset: const Offset(0, AppMetrics.pageHeaderButtonOffset),
-            child: _CircleButton(
+            child: NotebookCircleButton(
               icon: Icons.settings_outlined,
               tooltip: 'Настройки',
-              onTap: () => scope.goTo(kSettingsPage),
+              size: AppMetrics.pageHeaderButtonSize,
+              iconSize: AppMetrics.pageHeaderButtonIconSize,
+              borderColor: AppColors.ink,
+              onPressed: () => scope.goTo(kSettingsPage),
             ),
           ),
       ],
@@ -96,48 +103,6 @@ class PageHeader extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _CircleButton extends StatelessWidget {
-  const _CircleButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  static const _shape = CircleBorder(
-    side: BorderSide(color: AppColors.ink, width: 2),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        shape: _shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: _shape,
-          onTap: onTap,
-          child: SizedBox(
-            width: AppMetrics.pageHeaderButtonSize,
-            height: AppMetrics.pageHeaderButtonSize,
-            child: Icon(
-              icon,
-              size: AppMetrics.pageHeaderButtonIconSize,
-              color: AppColors.ink,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

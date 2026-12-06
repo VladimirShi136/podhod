@@ -190,18 +190,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               runSpacing: 2 * kLine - AppMetrics.space32,
               children: [
                 for (final p in restPresets)
-                  ChoiceChip(
+                  NotebookChoiceChip(
                     label: Text(
                       p >= 60 && p % 60 == 0 ? '${p ~/ 60} мин' : '$p с',
                       style: AppText.body(16),
                     ),
                     selected: settings.restSeconds == p,
-                    selectedColor: AppColors.accent,
-                    backgroundColor: AppColors.paper,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: const VisualDensity(
-                      vertical: AppMetrics.compactVisualDensity,
-                    ),
+                    compact: true,
                     onSelected: (_) => notifier.setRestSeconds(p),
                   ),
               ],
@@ -209,15 +204,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: kLine),
           LineText('Звук таймера', style: _sectionTitle),
-          SizedBox(
-            height: 2 * kLine,
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Звук при окончании отдыха', style: AppText.body(19)),
-              value: settings.restSoundEnabled,
-              activeThumbColor: AppColors.ink,
-              onChanged: notifier.setRestSoundEnabled,
-            ),
+          NotebookSwitchTile(
+            label: 'Звук при окончании отдыха',
+            value: settings.restSoundEnabled,
+            onChanged: notifier.setRestSoundEnabled,
           ),
           if (settings.restSoundEnabled) ...[
             GestureDetector(
@@ -227,42 +217,64 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 height: 2 * kLine,
                 child: Row(
                   children: [
-                    Expanded(child: Text('Мелодия', style: AppText.body(19))),
-                    Text(settings.restSound.label, style: AppText.hand(28)),
-                    Icon(
-                      _soundListOpen ? Icons.expand_less : Icons.expand_more,
+                    Expanded(
+                      child: LineText('Мелодия', style: AppText.body(19)),
+                    ),
+                    LineText(settings.restSound.label, style: AppText.hand(28)),
+                    AnimatedRotation(
+                      turns: _soundListOpen ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      child: const Icon(Icons.expand_more),
                     ),
                   ],
                 ),
               ),
             ),
-            if (_soundListOpen)
-              for (final sound in RestSound.values)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    notifier.setRestSound(sound);
-                    _testSound(sound);
-                  },
-                  child: SizedBox(
-                    height: 2 * kLine,
-                    child: Row(
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: _soundListOpen
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          settings.restSound == sound
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          color: AppColors.ink,
-                        ),
-                        const SizedBox(width: AppMetrics.space10),
-                        Expanded(
-                          child: Text(sound.label, style: AppText.body(18)),
-                        ),
-                        const Icon(Icons.volume_up_outlined, size: 20),
+                        for (final sound in RestSound.values)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              notifier.setRestSound(sound);
+                              _testSound(sound);
+                            },
+                            child: SizedBox(
+                              height: 2 * kLine,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    settings.restSound == sound
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_unchecked,
+                                    color: AppColors.ink,
+                                  ),
+                                  const SizedBox(width: AppMetrics.space10),
+                                  Expanded(
+                                    child: LineText(
+                                      sound.label,
+                                      style: AppText.body(18),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.volume_up_outlined,
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
-                    ),
-                  ),
-                ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
           NotebookButton(
             label: 'Проверить звук',
@@ -270,15 +282,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: kLine),
           LineText('Напоминания', style: _sectionTitle),
-          SizedBox(
-            height: 2 * kLine,
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Напоминать о тренировке', style: AppText.body(19)),
-              value: settings.remindersEnabled,
-              activeThumbColor: AppColors.ink,
-              onChanged: _toggleReminders,
-            ),
+          NotebookSwitchTile(
+            label: 'Напоминать о тренировке',
+            value: settings.remindersEnabled,
+            onChanged: _toggleReminders,
           ),
           if (settings.remindersEnabled) ...[
             GestureDetector(
@@ -294,8 +301,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 height: 2 * kLine,
                 child: Row(
                   children: [
-                    Expanded(child: Text('Время', style: AppText.body(19))),
-                    Text(settings.reminderTimeText, style: AppText.hand(32)),
+                    Expanded(child: LineText('Время', style: AppText.body(19))),
+                    LineText(
+                      settings.reminderTimeText,
+                      style: AppText.hand(32),
+                    ),
                     const Icon(Icons.chevron_right),
                   ],
                 ),
@@ -309,18 +319,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 runSpacing: 2 * kLine - AppMetrics.space32,
                 children: [
                   for (var d = 1; d <= 7; d++)
-                    ChoiceChip(
+                    NotebookChoiceChip(
                       label: Text(
                         _weekdayLabels[d - 1],
                         style: AppText.body(16),
                       ),
                       selected: settings.reminderWeekdays.contains(d),
-                      selectedColor: AppColors.accent,
-                      backgroundColor: AppColors.paper,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: const VisualDensity(
-                        vertical: AppMetrics.compactVisualDensity,
-                      ),
+                      compact: true,
                       onSelected: (_) => notifier.toggleWeekday(d),
                     ),
                 ],

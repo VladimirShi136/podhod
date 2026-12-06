@@ -329,10 +329,10 @@ class _ItemRow extends ConsumerWidget {
           ),
           Transform.translate(
             offset: const Offset(0, -kLine / 2),
-            child: IconButton(
+            child: NotebookCircleButton(
+              icon: Icons.close,
               tooltip: 'Убрать',
               onPressed: () => repo.removeItem(item.entry.id),
-              icon: const Icon(Icons.close),
               color: AppColors.red,
             ),
           ),
@@ -436,11 +436,11 @@ class _ItemEditDialogState extends State<_ItemEditDialog> {
                       child: Text('${i + 1}', style: AppText.body(18)),
                     ),
                     const Spacer(),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    NotebookCircleButton(
+                      icon: Icons.remove_circle_outline,
                       onPressed: () => _change(i, -_step),
-                      icon: const Icon(Icons.remove_circle_outline),
-                      color: AppColors.ink,
+                      tooltip: 'Меньше',
+                      size: 40,
                     ),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -454,20 +454,20 @@ class _ItemEditDialogState extends State<_ItemEditDialog> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    NotebookCircleButton(
+                      icon: Icons.add_circle_outline,
                       onPressed: () => _change(i, _step),
-                      icon: const Icon(Icons.add_circle_outline),
-                      color: AppColors.ink,
+                      tooltip: 'Больше',
+                      size: 40,
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
+                    NotebookCircleButton(
+                      icon: Icons.close,
                       tooltip: 'Убрать подход',
                       onPressed: _values.length > 1
                           ? () => setState(() => _values.removeAt(i))
                           : null,
-                      icon: const Icon(Icons.close),
                       color: AppColors.red,
+                      size: 40,
                     ),
                   ],
                 ),

@@ -63,6 +63,27 @@ void main() {
     expect(state.scrollOffset, greaterThan(0));
   });
 
+  testWidgets('свайп по левому полю прокручивает содержимое', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PaperPage(
+          child: SingleChildScrollView(child: SizedBox(height: 2000)),
+        ),
+      ),
+    );
+    final state = tester.state<PaperPageState>(find.byType(PaperPage));
+    final leftMargin =
+        tester.getTopLeft(find.byType(PaperPage)) + const Offset(20, 200);
+
+    await tester.dragFrom(leftMargin, const Offset(0, -120));
+    await tester.pump();
+    expect(state.scrollOffset, greaterThan(0));
+
+    await tester.dragFrom(leftMargin, const Offset(0, 60));
+    await tester.pump();
+    expect(state.scrollOffset, lessThan(120));
+  });
+
   testWidgets('у верхнего края весь лист смещается вниз целиком', (
     tester,
   ) async {
