@@ -102,14 +102,27 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                 const SizedBox(height: kLine),
                 SizedBox(
                   height: 2 * kLine,
-                  child: TextField(
-                    style: AppText.body(18),
-                    decoration: const InputDecoration(
-                      hintText: 'Поиск',
-                      prefixIcon: Icon(Icons.search),
-                      isDense: true,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SizedBox(
+                      height: kLine,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search),
+                          const SizedBox(width: AppMetrics.space8),
+                          Expanded(
+                            child: TextField(
+                              style: AppText.body(18),
+                              textAlignVertical: TextAlignVertical.center,
+                              decoration: const InputDecoration.collapsed(
+                                hintText: 'Поиск',
+                              ),
+                              onChanged: (v) => setState(() => _query = v),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
                 const SizedBox(height: kLine),
@@ -132,16 +145,6 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                     ],
                   ),
                 ),
-                if (!selecting) ...[
-                  const SizedBox(height: kLine),
-                  LineText(
-                    'Нажмите для описания, удерживайте, чтобы выбрать несколько.',
-                    style: AppText.body(
-                      13,
-                      color: AppColors.ink.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -153,12 +156,21 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                     onTap: _newCustom,
                     child: SizedBox(
                       height: 2 * kLine,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.add, color: AppColors.ink),
-                          const SizedBox(width: AppMetrics.space8),
-                          LineText('Своё упражнение…', style: AppText.body(18)),
-                        ],
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          height: kLine,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.add, color: AppColors.ink),
+                              const SizedBox(width: AppMetrics.space8),
+                              LineText(
+                                'Своё упражнение…',
+                                style: AppText.body(18),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -178,31 +190,33 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                       widget.onAddedToday();
                     }
                   },
-                  child: SizedBox(
+                  child: Container(
+                    key: ValueKey('catalog-exercise-${e.id}'),
                     height: 2 * kLine,
+                    decoration: BoxDecoration(
+                      color: checked
+                          ? AppColors.sticker.withValues(alpha: 0.55)
+                          : null,
+                      borderRadius: BorderRadius.circular(AppMetrics.space3),
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (selecting)
-                          SizedBox(
-                            width: 32,
-                            height: 2 * kLine,
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: HandCheckbox(
-                                checked: checked,
-                                onChanged: (_) => _toggle(e.id),
-                              ),
-                            ),
-                          ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              LineText(e.name, style: AppText.body(19)),
+                              LineText(
+                                e.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.body(19),
+                              ),
                               LineText(
                                 '${e.muscleGroup.label} · ${e.kind.label}'
                                 '${e.isCustom ? ' · своё' : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: AppText.body(
                                   14,
                                   color: AppColors.ink.withValues(alpha: 0.65),

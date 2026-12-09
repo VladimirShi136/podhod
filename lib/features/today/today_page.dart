@@ -246,16 +246,13 @@ class _TodayPageState extends ConsumerState<TodayPage>
                       await repo.setNote(workout.id, text.trim());
                     }
                   },
-                  child: SizedBox(
-                    height: kLine,
+                  child: LineSnap(
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: LineText(
                         workout.note.isEmpty
                             ? '✎ заметка…'
                             : '✎ ${workout.note}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: AppText.body(
                           17,
                           color: AppColors.ink.withValues(
@@ -522,9 +519,10 @@ class _TodayPageState extends ConsumerState<TodayPage>
       return SizedBox(
         key: const ValueKey('workout-finished'),
         height: 2 * kLine,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppMetrics.space4),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            height: kLine,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -569,6 +567,9 @@ class _TodayPageState extends ConsumerState<TodayPage>
           if (confirmed != true || !context.mounted) return;
         }
         await repo.finishWorkout(workout.id);
+        if (context.mounted) {
+          ref.read(restTimerProvider.notifier).stop();
+        }
       },
       onCancel: () => repo.cancelWorkoutStart(workout.id),
     );

@@ -264,6 +264,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
       goBack: () => _animateTo(_returnIndex),
       flipCurrentPage: _flipCurrentPage,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: AppColors.cover,
         body: Stack(
           fit: StackFit.expand,

@@ -107,6 +107,34 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('экран тетради не сдвигается при появлении клавиатуры', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen(playIntro: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final body = find
+        .descendant(
+          of: find.byType(Scaffold).first,
+          matching: find.byType(Stack),
+        )
+        .first;
+    final initialHeight = tester.getSize(body).height;
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(body).height, initialHeight);
+  });
+
   testWidgets('возврат к сегодняшнему дню перелистывает страницу', (
     tester,
   ) async {

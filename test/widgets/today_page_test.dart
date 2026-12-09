@@ -143,7 +143,12 @@ void main() {
 
   testWidgets('после подтверждения завершает тренировку', (tester) async {
     final workoutId = await prepareWorkout(completeSets: false);
-    await pumpTodayPage(tester);
+    await pumpTodayPage(tester, restTimerFactory: _TestRestTimer.new);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodayPage)),
+    );
+    container.read(restTimerProvider.notifier).start(60);
+    expect(container.read(restTimerProvider), isNotNull);
 
     await tester.tap(find.text('Завершить тренировку'));
     await tester.pumpAndSettle();
@@ -154,6 +159,32 @@ void main() {
       db.workouts,
     )..where((w) => w.id.equals(workoutId))).getSingle();
     expect(workout.finishedAt, isNotNull);
+    expect(container.read(restTimerProvider), isNull);
+    expect(find.byTooltip('Пропустить отдых'), findsNothing);
+  });
+
+  testWidgets('длинная заметка переносится на следующие строки', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final note = List.filled(20, 'длинная заметка').join(' ');
+    final workoutId = await prepareWorkout(completeSets: false);
+    await workouts.setNote(workoutId, note);
+    await pumpTodayPage(tester);
+
+    final noteText = find.text('✎ $note');
+    await tester.ensureVisible(noteText);
+
+    final lineText = tester.widget<LineText>(
+      find.ancestor(of: noteText, matching: find.byType(LineText)),
+    );
+    expect(lineText.maxLines, isNull);
+    expect(lineText.overflow, isNull);
+    expect(tester.getSize(noteText).height, greaterThan(kLine));
   });
 
   testWidgets('не показывает предупреждение, когда все подходы выполнены', (
@@ -872,6 +903,13 @@ void main() {
     expect(scrollable.position.pixels, greaterThan(0));
     expect(finishedLabel, findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    final finishedRect = tester.getRect(
+      find.byKey(const ValueKey('workout-finished')),
+    );
+    expect(
+      tester.getCenter(finishedLabel).dy,
+      closeTo(finishedRect.top + 1.5 * kLine, 1),
+    );
   });
 }
 
