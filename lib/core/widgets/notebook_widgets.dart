@@ -5,6 +5,8 @@ import '../theme/app_metrics.dart';
 import '../theme/app_theme.dart';
 import 'paper_lines.dart';
 
+export 'notebook_choice_chip.dart';
+
 enum NotebookButtonVariant { outlined, primary, success, danger }
 
 /// Круглая кнопка для действий с иконкой или короткой подписью.
@@ -90,7 +92,7 @@ class NotebookCircleButton extends StatelessWidget {
   }
 }
 
-/// Переключатель приложения, центрированный в две строки тетради.
+/// Переключатель приложения, выровненный ровно по одной тетрадной строке.
 class NotebookSwitchTile extends StatelessWidget {
   const NotebookSwitchTile({
     super.key,
@@ -106,51 +108,29 @@ class NotebookSwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 2 * kLine,
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: LineText(label, style: AppText.body(19)),
-        value: value,
-        activeThumbColor: AppColors.ink,
-        onChanged: onChanged,
+      height: kLine,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: LineText(label, style: AppText.body(19))),
+          SizedBox(
+            width: 48,
+            height: kLine,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Switch(
+                value: value,
+                activeThumbColor: AppColors.ink,
+                activeTrackColor: AppColors.accent,
+                inactiveThumbColor: AppColors.ink,
+                inactiveTrackColor: AppColors.line,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-/// Выбор с компактным оформлением, используемым в тетрадных настройках.
-class NotebookChoiceChip extends StatelessWidget {
-  const NotebookChoiceChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-    this.compact = false,
-    this.selectedColor = AppColors.accent,
-    this.backgroundColor = AppColors.paper,
-  });
-
-  final Widget label;
-  final bool selected;
-  final ValueChanged<bool> onSelected;
-  final bool compact;
-  final Color selectedColor;
-  final Color backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: label,
-      selected: selected,
-      selectedColor: selectedColor,
-      backgroundColor: backgroundColor,
-      materialTapTargetSize: compact
-          ? MaterialTapTargetSize.shrinkWrap
-          : MaterialTapTargetSize.padded,
-      visualDensity: compact
-          ? const VisualDensity(vertical: AppMetrics.compactVisualDensity)
-          : null,
-      onSelected: onSelected,
     );
   }
 }

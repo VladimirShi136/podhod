@@ -83,20 +83,27 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                 LineText('Добавить упражнение', style: AppText.hand(30)),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
-                  child: TextField(
-                    style: AppText.body(18),
-                    decoration: const InputDecoration(
-                      hintText: 'Поиск',
-                      prefixIcon: Icon(Icons.search),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(() => _query = v),
+                  height: kLine,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search),
+                      const SizedBox(width: AppMetrics.space8),
+                      Expanded(
+                        child: TextField(
+                          style: AppText.body(18),
+                          textAlignVertical: TextAlignVertical.center,
+                          decoration: const InputDecoration.collapsed(
+                            hintText: 'Поиск',
+                          ),
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
+                  height: kLine,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -114,6 +121,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                     ],
                   ),
                 ),
+                const SizedBox(height: kLine),
               ],
             ),
           ),
@@ -125,12 +133,21 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                     onTap: _addCustom,
                     child: SizedBox(
                       height: 2 * kLine,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.add, color: AppColors.ink),
-                          const SizedBox(width: AppMetrics.space8),
-                          LineText('Своё упражнение…', style: AppText.body(18)),
-                        ],
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          height: kLine,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.add, color: AppColors.ink),
+                              const SizedBox(width: AppMetrics.space8),
+                              LineText(
+                                'Своё упражнение…',
+                                style: AppText.body(18),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -167,6 +184,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
               child: LineText('Ошибка: $e', style: AppText.body(16)),
             ),
           ),
+          const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         ],
       ),
     );
@@ -174,7 +192,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: AppMetrics.space6),
+      padding: const EdgeInsets.only(right: AppMetrics.space8),
       child: NotebookChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,

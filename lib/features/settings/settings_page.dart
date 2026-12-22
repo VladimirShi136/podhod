@@ -21,6 +21,57 @@ final _sectionTitle = AppText.hand(23);
 
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+class _CustomRestDialog extends StatefulWidget {
+  const _CustomRestDialog();
+
+  @override
+  State<_CustomRestDialog> createState() => _CustomRestDialogState();
+}
+
+class _CustomRestDialogState extends State<_CustomRestDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final seconds = int.tryParse(_controller.text.trim());
+    if (seconds == null) return;
+    final clamped = seconds < 5 ? 5 : (seconds > 3600 ? 3600 : seconds);
+    Navigator.of(context).pop(clamped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.paper,
+      title: Text('Свой отдых', style: AppText.hand(28)),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: AppText.body(19),
+        decoration: const InputDecoration(hintText: 'Секунды', suffixText: 'с'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Отмена', style: AppText.body(18)),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text('Выбрать', style: AppText.body(18)),
+        ),
+      ],
+    );
+  }
+}
+
 /// Настройки: отдых между подходами, напоминания, экспорт и стирание данных.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -32,6 +83,16 @@ class SettingsPage extends ConsumerStatefulWidget {
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _exporting = false;
   bool _soundListOpen = false;
+
+  Future<void> _pickCustomRest() async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => const _CustomRestDialog(),
+    );
+    if (result != null && mounted) {
+      ref.read(settingsProvider.notifier).setRestSeconds(result);
+    }
+  }
 
   Future<void> _message(String title, String text) {
     return showDialog<void>(
@@ -199,6 +260,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     compact: true,
                     onSelected: (_) => notifier.setRestSeconds(p),
                   ),
+                NotebookChoiceChip(
+                  label: Text(
+                    restPresets.contains(settings.restSeconds)
+                        ? 'Свой'
+                        : '${settings.restSeconds} с',
+                    style: AppText.body(16),
+                  ),
+                  selected: !restPresets.contains(settings.restSeconds),
+                  compact: true,
+                  onSelected: (_) => _pickCustomRest(),
+                ),
               ],
             ),
           ),
@@ -215,40 +287,58 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               onTap: () => setState(() => _soundListOpen = !_soundListOpen),
               child: SizedBox(
                 height: 2 * kLine,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LineText('Мелодия', style: AppText.body(19)),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: kLine,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: LineText('Мелодия', style: AppText.body(19)),
+                        ),
+                        LineText(
+                          settings.restSound.label,
+                          style: AppText.hand(28),
+                        ),
+                        AnimatedRotation(
+                          turns: _soundListOpen ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeInOut,
+                          child: const Icon(Icons.expand_more),
+                        ),
+                      ],
                     ),
-                    LineText(settings.restSound.label, style: AppText.hand(28)),
-                    AnimatedRotation(
-                      turns: _soundListOpen ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOut,
-                      child: const Icon(Icons.expand_more),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: _soundListOpen
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final sound in RestSound.values)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              notifier.setRestSound(sound);
-                              _testSound(sound);
-                            },
+            ClipRect(
+              child: AnimatedCrossFade(
+                duration: const Duration(milliseconds: 280),
+                sizeCurve: Curves.easeInOutCubic,
+                crossFadeState: _soundListOpen
+                    ? CrossFadeState.showFirst
+                    : CrossFadeState.showSecond,
+                firstChild: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final sound in RestSound.values)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          notifier.setRestSound(sound);
+                          _testSound(sound);
+                          setState(() => _soundListOpen = false);
+                        },
+                        child: SizedBox(
+                          height: 2 * kLine,
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
                             child: SizedBox(
-                              height: 2 * kLine,
+                              height: kLine,
                               child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   Icon(
                                     settings.restSound == sound
@@ -271,9 +361,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ),
                             ),
                           ),
-                      ],
-                    )
-                  : const SizedBox.shrink(),
+                        ),
+                      ),
+                  ],
+                ),
+                secondChild: const SizedBox.shrink(),
+              ),
             ),
           ],
           NotebookButton(
@@ -287,59 +380,91 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             value: settings.remindersEnabled,
             onChanged: _toggleReminders,
           ),
-          if (settings.remindersEnabled) ...[
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                final minutes = await pickTimeOfDay(
-                  context,
-                  initial: settings.reminderMinutes,
-                );
-                if (minutes != null) notifier.setReminderMinutes(minutes);
-              },
-              child: SizedBox(
-                height: 2 * kLine,
-                child: Row(
-                  children: [
-                    Expanded(child: LineText('Время', style: AppText.body(19))),
-                    LineText(
-                      settings.reminderTimeText,
-                      style: AppText.hand(32),
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-              ),
-            ),
-            LineText('По дням', style: AppText.body(15)),
-            LineSnap(
-              minLines: 2,
-              child: Wrap(
-                spacing: AppMetrics.space6,
-                runSpacing: 2 * kLine - AppMetrics.space32,
+          ClipRect(
+            child: AnimatedCrossFade(
+              duration: const Duration(milliseconds: 280),
+              sizeCurve: Curves.easeInOutCubic,
+              crossFadeState: settings.remindersEnabled
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
+              firstChild: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var d = 1; d <= 7; d++)
-                    NotebookChoiceChip(
-                      label: Text(
-                        _weekdayLabels[d - 1],
-                        style: AppText.body(16),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      final minutes = await pickTimeOfDay(
+                        context,
+                        initial: settings.reminderMinutes,
+                      );
+                      if (minutes != null) notifier.setReminderMinutes(minutes);
+                    },
+                    child: SizedBox(
+                      height: 2 * kLine,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          height: kLine,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: LineText(
+                                  'Время',
+                                  style: AppText.body(19),
+                                ),
+                              ),
+                              LineText(
+                                settings.reminderTimeText,
+                                style: AppText.hand(32),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                        ),
                       ),
-                      selected: settings.reminderWeekdays.contains(d),
-                      compact: true,
-                      onSelected: (_) => notifier.toggleWeekday(d),
                     ),
+                  ),
+                  SizedBox(
+                    height: kLine,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: [
+                          for (var d = 1; d <= 7; d++)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                right: AppMetrics.space8,
+                              ),
+                              child: NotebookChoiceChip(
+                                label: Text(
+                                  _weekdayLabels[d - 1],
+                                  style: AppText.body(16),
+                                ),
+                                selected: settings.reminderWeekdays.contains(d),
+                                compact: true,
+                                onSelected: (_) => notifier.toggleWeekday(d),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  LineText(
+                    'Если в этот день вы уже сделали подход, напоминание не придёт. '
+                    'Расписание обновляется при каждом открытии приложения.',
+                    style: AppText.body(
+                      13,
+                      color: AppColors.ink.withValues(alpha: 0.65),
+                    ),
+                  ),
                 ],
               ),
+              secondChild: const SizedBox.shrink(),
             ),
-            LineText(
-              'Если в этот день вы уже сделали подход, напоминание не придёт. '
-              'Расписание обновляется при каждом открытии приложения.',
-              style: AppText.body(
-                13,
-                color: AppColors.ink.withValues(alpha: 0.65),
-              ),
-            ),
-          ],
+          ),
           const SizedBox(height: kLine),
           LineText('Данные', style: _sectionTitle),
           NotebookButton(

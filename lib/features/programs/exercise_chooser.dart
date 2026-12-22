@@ -58,20 +58,27 @@ class _ChooserState extends ConsumerState<_Chooser> {
                 LineText('Выбрать упражнение', style: AppText.hand(30)),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
-                  child: TextField(
-                    style: AppText.body(18),
-                    decoration: const InputDecoration(
-                      hintText: 'Поиск',
-                      prefixIcon: Icon(Icons.search),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(() => _query = v),
+                  height: kLine,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search),
+                      const SizedBox(width: AppMetrics.space8),
+                      Expanded(
+                        child: TextField(
+                          style: AppText.body(18),
+                          textAlignVertical: TextAlignVertical.center,
+                          decoration: const InputDecoration.collapsed(
+                            hintText: 'Поиск',
+                          ),
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
+                  height: kLine,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -89,6 +96,7 @@ class _ChooserState extends ConsumerState<_Chooser> {
                     ],
                   ),
                 ),
+                const SizedBox(height: kLine),
               ],
             ),
           ),
@@ -135,7 +143,7 @@ class _ChooserState extends ConsumerState<_Chooser> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: AppMetrics.space6),
+      padding: const EdgeInsets.only(right: AppMetrics.space8),
       child: NotebookChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,

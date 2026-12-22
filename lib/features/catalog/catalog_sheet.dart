@@ -101,33 +101,27 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                 LineText('Каталог упражнений', style: AppText.hand(30)),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      height: kLine,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search),
-                          const SizedBox(width: AppMetrics.space8),
-                          Expanded(
-                            child: TextField(
-                              style: AppText.body(18),
-                              textAlignVertical: TextAlignVertical.center,
-                              decoration: const InputDecoration.collapsed(
-                                hintText: 'Поиск',
-                              ),
-                              onChanged: (v) => setState(() => _query = v),
-                            ),
+                  height: kLine,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search),
+                      const SizedBox(width: AppMetrics.space8),
+                      Expanded(
+                        child: TextField(
+                          style: AppText.body(18),
+                          textAlignVertical: TextAlignVertical.center,
+                          decoration: const InputDecoration.collapsed(
+                            hintText: 'Поиск',
                           ),
-                        ],
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: kLine),
                 SizedBox(
-                  height: 2 * kLine,
+                  height: kLine,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -145,6 +139,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                     ],
                   ),
                 ),
+                const SizedBox(height: kLine),
               ],
             ),
           ),
@@ -293,6 +288,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
                 ),
               ),
             ),
+          const SliverToBoxAdapter(child: SizedBox(height: kLine)),
         ],
       ),
     );
@@ -300,7 +296,7 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
     return Padding(
-      padding: const EdgeInsets.only(right: AppMetrics.space6),
+      padding: const EdgeInsets.only(right: AppMetrics.space8),
       child: NotebookChoiceChip(
         label: Text(label, style: AppText.body(15)),
         selected: selected,
