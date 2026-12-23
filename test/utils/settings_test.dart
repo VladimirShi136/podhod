@@ -22,6 +22,7 @@ void main() {
     expect(s.remindersEnabled, isFalse);
     expect(s.reminderTimeText, '18:30');
     expect(s.reminderWeekdays, {1, 3, 5});
+    expect(s.pageSoundEnabled, isTrue);
   });
 
   test('настройки сохраняются и читаются после «перезапуска»', () async {
@@ -30,6 +31,7 @@ void main() {
     n.setRestSeconds(90);
     n.setRemindersEnabled(true);
     n.setReminderMinutes(7 * 60 + 5);
+    n.setPageSoundEnabled(false);
     n.toggleWeekday(1); // убрали понедельник
     n.toggleWeekday(6); // добавили субботу
     await Future<void>.delayed(Duration.zero);
@@ -40,6 +42,7 @@ void main() {
     expect(restored.remindersEnabled, isTrue);
     expect(restored.reminderTimeText, '07:05');
     expect(restored.reminderWeekdays, {3, 5, 6});
+    expect(restored.pageSoundEnabled, isFalse);
   });
 
   test('отдых по умолчанию берётся из настроек', () async {

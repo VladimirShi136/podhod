@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,9 @@ import '../data/providers.dart';
 import '../features/calendar/calendar_page.dart';
 import '../features/programs/programs_page.dart';
 import '../features/progress/progress_page.dart';
+import '../features/settings/app_settings.dart';
 import '../features/settings/settings_page.dart';
+import '../features/settings/sound_player.dart';
 import '../features/today/today_page.dart';
 import '../features/today/today_providers.dart';
 import 'book_cover.dart';
@@ -207,6 +210,10 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     _settled = target;
 
     if (distance < 0.001) return;
+
+    if (ref.read(settingsProvider).pageSoundEnabled) {
+      unawaited(ref.read(soundPlayerProvider).playPageTurn());
+    }
 
     // Одна страница — ~420 мс, далёкий прыжок чуть дольше.
     final ms =

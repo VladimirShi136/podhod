@@ -31,20 +31,22 @@ void main() {
       await tester.pumpAndSettle();
 
       final switchTiles = find.byType(NotebookSwitchTile);
-      expect(switchTiles, findsNWidgets(2));
+      expect(switchTiles, findsNWidgets(3));
+      expect(find.text('Звук страниц'), findsOneWidget);
+      expect(find.text('Проверить звук'), findsOneWidget);
       for (final tile in tester.widgetList(switchTiles)) {
         expect(
           tester.getSize(find.byWidget(tile)).height,
-          2 * AppMetrics.notebookLine,
+          AppMetrics.notebookLine,
         );
       }
 
       final melodyRow = find
           .ancestor(of: find.text('Мелодия'), matching: find.byType(SizedBox))
           .first;
-      expect(tester.getSize(melodyRow).height, 2 * AppMetrics.notebookLine);
+      expect(tester.getSize(melodyRow).height, AppMetrics.notebookLine);
 
-      final expansion = find.byType(AnimatedSize);
+      final expansion = find.byType(AnimatedCrossFade).at(1);
       expect(tester.getSize(expansion).height, 0);
       await tester.ensureVisible(find.text('Мелодия'));
       await tester.tap(find.text('Мелодия'));
@@ -57,6 +59,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Колокольчик'), findsNWidgets(2));
       expect(tester.getSize(expansion).height, greaterThan(intermediateHeight));
+
+      final restSoundLabel = find.text('Звук при окончании отдыха');
+      await tester.ensureVisible(restSoundLabel);
+      final restSoundTile = find
+          .ancestor(
+            of: restSoundLabel,
+            matching: find.byType(NotebookSwitchTile),
+          )
+          .first;
+      final tileRect = tester.getRect(restSoundTile);
+      await tester.tapAt(Offset(tileRect.right - 25, tileRect.center.dy));
+      await tester.pumpAndSettle();
+      final settings = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsPage)),
+      );
+      expect(settings.read(settingsProvider).restSoundEnabled, isFalse);
+      expect(
+        tester
+            .widgetList<AnimatedCrossFade>(find.byType(AnimatedCrossFade))
+            .first
+            .crossFadeState,
+        CrossFadeState.showSecond,
+      );
     },
   );
 }

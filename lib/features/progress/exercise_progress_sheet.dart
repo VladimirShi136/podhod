@@ -97,22 +97,31 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
             ProgressChart(points: chartPoints, valueSuffix: unit),
             const SizedBox(height: kLine),
             SizedBox(
-              height: 2 * kLine,
-              child: Center(
-                child: Wrap(
-                  spacing: AppMetrics.space8,
-                  children: [
-                    NotebookChoiceChip(
-                      label: Text('Лучший подход', style: AppText.body(15)),
-                      selected: !_showTotal,
-                      onSelected: (_) => setState(() => _showTotal = false),
+              height: kLine,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        NotebookChoiceChip(
+                          label: Text('Лучший подход', style: AppText.body(15)),
+                          selected: !_showTotal,
+                          onSelected: (_) => setState(() => _showTotal = false),
+                        ),
+                        const SizedBox(width: AppMetrics.space8),
+                        NotebookChoiceChip(
+                          label: Text('Всего за день', style: AppText.body(15)),
+                          selected: _showTotal,
+                          onSelected: (_) => setState(() => _showTotal = true),
+                        ),
+                      ],
                     ),
-                    NotebookChoiceChip(
-                      label: Text('Всего за день', style: AppText.body(15)),
-                      selected: _showTotal,
-                      onSelected: (_) => setState(() => _showTotal = true),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

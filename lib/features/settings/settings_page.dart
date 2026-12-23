@@ -21,6 +21,19 @@ final _sectionTitle = AppText.hand(23);
 
 const _weekdayLabels = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+class _SettingsBullet extends StatelessWidget {
+  const _SettingsBullet();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      width: 22,
+      height: kLine,
+      child: Icon(Icons.radio_button_unchecked, color: AppColors.ink, size: 18),
+    );
+  }
+}
+
 class _CustomRestDialog extends StatefulWidget {
   const _CustomRestDialog();
 
@@ -152,6 +165,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  void _selectRestSound(RestSound sound) {
+    ref.read(settingsProvider.notifier).setRestSound(sound);
+    _testSound(sound);
+  }
+
   Future<void> _restore() async {
     final sure = await showDialog<bool>(
       context: context,
@@ -245,133 +263,167 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SizedBox(height: kLine),
           LineText('Отдых между подходами', style: _sectionTitle),
           LineSnap(
-            minLines: 2,
-            child: Wrap(
-              spacing: AppMetrics.space8,
-              runSpacing: 2 * kLine - AppMetrics.space32,
-              children: [
-                for (final p in restPresets)
-                  NotebookChoiceChip(
-                    label: Text(
-                      p >= 60 && p % 60 == 0 ? '${p ~/ 60} мин' : '$p с',
-                      style: AppText.body(16),
+            child: SizedBox(
+              height: kLine,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    NotebookChoiceChip(
+                      label: Text(
+                        restPresets.contains(settings.restSeconds)
+                            ? 'Свой'
+                            : '${settings.restSeconds} с',
+                        style: AppText.body(16),
+                      ),
+                      selected: !restPresets.contains(settings.restSeconds),
+                      compact: true,
+                      onSelected: (_) => _pickCustomRest(),
                     ),
-                    selected: settings.restSeconds == p,
-                    compact: true,
-                    onSelected: (_) => notifier.setRestSeconds(p),
-                  ),
-                NotebookChoiceChip(
-                  label: Text(
-                    restPresets.contains(settings.restSeconds)
-                        ? 'Свой'
-                        : '${settings.restSeconds} с',
-                    style: AppText.body(16),
-                  ),
-                  selected: !restPresets.contains(settings.restSeconds),
-                  compact: true,
-                  onSelected: (_) => _pickCustomRest(),
+                    const SizedBox(width: AppMetrics.space2),
+                    for (final p in restPresets) ...[
+                      NotebookChoiceChip(
+                        label: Text(
+                          p >= 60 && p % 60 == 0 ? '${p ~/ 60} мин' : '$p с',
+                          style: AppText.body(16),
+                        ),
+                        selected: settings.restSeconds == p,
+                        compact: true,
+                        onSelected: (_) => notifier.setRestSeconds(p),
+                      ),
+                      const SizedBox(width: AppMetrics.space2),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: kLine),
-          LineText('Звук таймера', style: _sectionTitle),
+          LineText('Звуки', style: _sectionTitle),
+          NotebookSwitchTile(
+            label: 'Звук страниц',
+            value: settings.pageSoundEnabled,
+            onChanged: notifier.setPageSoundEnabled,
+          ),
           NotebookSwitchTile(
             label: 'Звук при окончании отдыха',
             value: settings.restSoundEnabled,
-            onChanged: notifier.setRestSoundEnabled,
+            onChanged: (enabled) {
+              if (!enabled) setState(() => _soundListOpen = false);
+              notifier.setRestSoundEnabled(enabled);
+            },
           ),
-          if (settings.restSoundEnabled) ...[
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _soundListOpen = !_soundListOpen),
-              child: SizedBox(
-                height: 2 * kLine,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SizedBox(
-                    height: kLine,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: LineText('Мелодия', style: AppText.body(19)),
-                        ),
-                        LineText(
-                          settings.restSound.label,
-                          style: AppText.hand(28),
-                        ),
-                        AnimatedRotation(
-                          turns: _soundListOpen ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeInOut,
-                          child: const Icon(Icons.expand_more),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            ClipRect(
-              child: AnimatedCrossFade(
-                duration: const Duration(milliseconds: 280),
-                sizeCurve: Curves.easeInOutCubic,
-                crossFadeState: _soundListOpen
-                    ? CrossFadeState.showFirst
-                    : CrossFadeState.showSecond,
-                firstChild: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final sound in RestSound.values)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          notifier.setRestSound(sound);
-                          _testSound(sound);
-                          setState(() => _soundListOpen = false);
-                        },
+          ClipRect(
+            child: AnimatedCrossFade(
+              duration: const Duration(milliseconds: 280),
+              sizeCurve: Curves.easeInOutCubic,
+              crossFadeState: settings.restSoundEnabled
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
+              firstChild: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () =>
+                        setState(() => _soundListOpen = !_soundListOpen),
+                    child: SizedBox(
+                      height: 2 * kLine,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
                         child: SizedBox(
-                          height: 2 * kLine,
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: SizedBox(
-                              height: kLine,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    settings.restSound == sound
-                                        ? Icons.radio_button_checked
-                                        : Icons.radio_button_unchecked,
-                                    color: AppColors.ink,
-                                  ),
-                                  const SizedBox(width: AppMetrics.space10),
-                                  Expanded(
-                                    child: LineText(
-                                      sound.label,
-                                      style: AppText.body(18),
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.volume_up_outlined,
-                                    size: 20,
-                                  ),
-                                ],
+                          height: kLine,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const _SettingsBullet(),
+                              const SizedBox(width: AppMetrics.space6),
+                              Expanded(
+                                child: LineText(
+                                  'Мелодия',
+                                  style: AppText.body(19),
+                                ),
                               ),
-                            ),
+                              LineText(
+                                settings.restSound.label,
+                                style: AppText.hand(28),
+                              ),
+                              AnimatedRotation(
+                                turns: _soundListOpen ? 0.5 : 0,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeInOut,
+                                child: const Icon(Icons.expand_more),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                  ],
-                ),
-                secondChild: const SizedBox.shrink(),
+                    ),
+                  ),
+                  ClipRect(
+                    child: AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 280),
+                      sizeCurve: Curves.easeInOutCubic,
+                      crossFadeState: _soundListOpen
+                          ? CrossFadeState.showFirst
+                          : CrossFadeState.showSecond,
+                      firstChild: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final sound in RestSound.values)
+                            SizedBox(
+                              height: 2 * kLine,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: SizedBox(
+                                  height: kLine,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: NotebookChoiceChip(
+                                          label: LineText(
+                                            sound.label,
+                                            style: AppText.body(18),
+                                          ),
+                                          selected: settings.restSound == sound,
+                                          compact: true,
+                                          onSelected: (_) =>
+                                              _selectRestSound(sound),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _selectRestSound(sound),
+                                        child: const SizedBox(
+                                          width: 32,
+                                          height: kLine,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.volume_up_outlined,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      secondChild: const SizedBox.shrink(),
+                    ),
+                  ),
+                  NotebookButton(
+                    label: 'Проверить звук',
+                    onPressed: () => _testSound(settings.activeRestSound),
+                  ),
+                ],
               ),
+              secondChild: const SizedBox.shrink(),
             ),
-          ],
-          NotebookButton(
-            label: 'Проверить звук',
-            onPressed: () => _testSound(settings.activeRestSound),
           ),
           const SizedBox(height: kLine),
           LineText('Напоминания', style: _sectionTitle),
@@ -409,6 +461,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
+                              const _SettingsBullet(),
+                              const SizedBox(width: AppMetrics.space6),
                               Expanded(
                                 child: LineText(
                                   'Время',
@@ -419,13 +473,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 settings.reminderTimeText,
                                 style: AppText.hand(32),
                               ),
-                              const Icon(Icons.chevron_right),
+                              const SizedBox(width: AppMetrics.space8),
                             ],
                           ),
                         ),
                       ),
                     ),
                   ),
+                  const SizedBox(height: kLine),
                   SizedBox(
                     height: kLine,
                     child: SingleChildScrollView(
@@ -433,10 +488,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       physics: const BouncingScrollPhysics(),
                       child: Row(
                         children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              right: AppMetrics.space4,
+                            ),
+                            child: NotebookChoiceChip(
+                              label: Text('Все', style: AppText.body(16)),
+                              selected: settings.reminderWeekdays.length == 7,
+                              compact: true,
+                              onSelected: (_) {
+                                notifier.setReminderWeekdays(
+                                  settings.reminderWeekdays.length == 7
+                                      ? <int>{}
+                                      : const {1, 2, 3, 4, 5, 6, 7},
+                                );
+                              },
+                            ),
+                          ),
                           for (var d = 1; d <= 7; d++)
                             Padding(
                               padding: const EdgeInsets.only(
-                                right: AppMetrics.space8,
+                                right: AppMetrics.space4,
                               ),
                               child: NotebookChoiceChip(
                                 label: Text(
