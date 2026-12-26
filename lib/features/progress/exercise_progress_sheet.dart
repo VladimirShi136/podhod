@@ -9,6 +9,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/enums.dart';
@@ -46,15 +47,26 @@ class _ExerciseProgressSheetState extends ConsumerState<ExerciseProgressSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(progressProvider).value;
+    final progressState = ref.watch(progressProvider);
+    if (progressState.hasError) {
+      return SafeArea(
+        child: LoadErrorView(
+          message: 'Не удалось загрузить прогресс упражнения.',
+          onRetry: () => ref.invalidate(progressProvider),
+        ),
+      );
+    }
+    if (!progressState.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final data = progressState.requireValue;
     ExerciseProgress? ex;
-    if (data != null) {
-      for (final e in data.exercises) {
-        if (e.exerciseId == widget.exerciseId) ex = e;
-      }
+    for (final e in data.exercises) {
+      if (e.exerciseId == widget.exerciseId) ex = e;
     }
     if (ex == null) {
-      return const SizedBox(height: AppMetrics.tallPlaceholderHeight);
+      return const Center(child: Text('Нет данных о прогрессе упражнения.'));
     }
 
     final isTime = ex.kind == ExerciseKind.time;

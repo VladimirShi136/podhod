@@ -6,6 +6,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../notebook/notebook_scope.dart';
@@ -30,13 +31,52 @@ class CalendarPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(calendarMonthProvider);
-    final workoutDays =
-        ref.watch(monthWorkoutDaysProvider(month)).value ?? const <String>{};
-    final completedDays =
-        ref.watch(completedWorkoutDaysProvider).value ?? const <String>{};
-    final partiallyCompletedDays =
-        ref.watch(monthPartiallyCompletedWorkoutDaysProvider(month)).value ??
-        const <String>{};
+    final workoutDaysState = ref.watch(monthWorkoutDaysProvider(month));
+    final completedDaysState = ref.watch(completedWorkoutDaysProvider);
+    final partiallyCompletedDaysState = ref.watch(
+      monthPartiallyCompletedWorkoutDaysProvider(month),
+    );
+    final hasLoadError =
+        workoutDaysState.hasError ||
+        completedDaysState.hasError ||
+        partiallyCompletedDaysState.hasError;
+    final isInitiallyLoading =
+        !workoutDaysState.hasValue ||
+        !completedDaysState.hasValue ||
+        !partiallyCompletedDaysState.hasValue;
+    if (hasLoadError || isInitiallyLoading) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PageHeader(
+              title: 'Календарь',
+              subtitle: 'Оглавление тетради',
+            ),
+            const SizedBox(height: kLine),
+            if (hasLoadError)
+              LoadErrorView(
+                onRetry: () {
+                  ref.invalidate(monthWorkoutDaysProvider(month));
+                  ref.invalidate(completedWorkoutDaysProvider);
+                  ref.invalidate(
+                    monthPartiallyCompletedWorkoutDaysProvider(month),
+                  );
+                },
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(top: AppMetrics.loadingTopInset),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final workoutDays = workoutDaysState.requireValue;
+    final completedDays = completedDaysState.requireValue;
+    final partiallyCompletedDays = partiallyCompletedDaysState.requireValue;
     final selected = ref.watch(selectedDayProvider);
     final todayKey = dayKey(DateTime.now());
     final missedDays = missedWorkoutDays(workoutDays, completedDays, todayKey);

@@ -14,10 +14,18 @@ import 'bookmark_bar.dart';
 /// [open] — прогресс открытия обложки (0 закрыта, 1 открыта и убрана).
 /// [loading] — прогресс полоски загрузки на обложке.
 class IntroOverlay extends StatelessWidget {
-  const IntroOverlay({super.key, required this.open, required this.loading});
+  const IntroOverlay({
+    super.key,
+    required this.open,
+    required this.loading,
+    required this.startupFailed,
+    required this.onRetry,
+  });
 
   final Animation<double> open;
   final Animation<double> loading;
+  final bool startupFailed;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +61,11 @@ class IntroOverlay extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: kBookRadius,
-                  child: BookCover(loading: loading),
+                  child: BookCover(
+                    loading: loading,
+                    startupFailed: startupFailed,
+                    onRetry: onRetry,
+                  ),
                 ),
               ),
             ),
@@ -104,9 +116,16 @@ class _FlipCover extends StatelessWidget {
 }
 
 class BookCover extends StatelessWidget {
-  const BookCover({super.key, required this.loading});
+  const BookCover({
+    super.key,
+    required this.loading,
+    required this.startupFailed,
+    required this.onRetry,
+  });
 
   final Animation<double> loading;
+  final bool startupFailed;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +213,35 @@ class BookCover extends StatelessWidget {
           _FadeIn(
             child: Align(
               alignment: const Alignment(0, 0.78),
-              child: _Loader(progress: loading),
+              child: startupFailed
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Не удалось открыть данные',
+                          textAlign: TextAlign.center,
+                          style: AppText.body(
+                            16,
+                            color: const Color(0xFFF6E7C8),
+                          ),
+                        ),
+                        const SizedBox(height: AppMetrics.space8),
+                        TextButton(
+                          onPressed: onRetry,
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFE8C48A),
+                          ),
+                          child: Text(
+                            'Повторить',
+                            style: AppText.body(
+                              17,
+                              color: const Color(0xFFE8C48A),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : _Loader(progress: loading),
             ),
           ),
         ],

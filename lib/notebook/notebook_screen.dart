@@ -89,6 +89,8 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     vsync: this,
     duration: const Duration(milliseconds: 1400),
   );
+  bool _startupFailed = false;
+  bool _isStarting = false;
   late final AnimationController _intro = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
@@ -116,10 +118,11 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
     }
   }
 
-  /// Обложка «загружается» минимум 1,4 с и ждёт, пока откроется база данных,
-  /// затем открывается. Если база не открылась, ошибка пишется в консоль,
-  /// а обложка всё равно открывается, чтобы не зависнуть на экране.
+  /// Обложка ждёт открытия базы данных. При ошибке остаётся закрытой,
+  /// чтобы пользователь мог повторить запуск.
   Future<void> _runIntro() async {
+    if (_isStarting) return;
+    _isStarting = true;
     try {
       await Future.wait([
         _load.forward(),
@@ -127,10 +130,21 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
       ]);
     } catch (e, s) {
       debugPrint('Ошибка запуска: $e\n$s');
+      if (mounted) setState(() => _startupFailed = true);
+      return;
+    } finally {
+      _isStarting = false;
     }
     if (!mounted) return;
     await _intro.forward();
     if (mounted) _tabsReveal.forward();
+  }
+
+  void _retryStartup() {
+    if (_isStarting) return;
+    ref.invalidate(appInitProvider);
+    setState(() => _startupFailed = false);
+    unawaited(_runIntro());
   }
 
   // Страницы с бумагой создаются один раз, чтобы не перестраиваться на каждом кадре.
@@ -341,7 +355,13 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen>
               ),
             ),
             // Обложка поверх всего, открывается при запуске.
-            if (widget.playIntro) IntroOverlay(open: _intro, loading: _load),
+            if (widget.playIntro)
+              IntroOverlay(
+                open: _intro,
+                loading: _load,
+                startupFailed: _startupFailed,
+                onRetry: _retryStartup,
+              ),
           ],
         ),
       ),

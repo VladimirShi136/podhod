@@ -36,7 +36,9 @@ class NotificationService {
     return NotificationDetails(
       android: AndroidNotificationDetails(
         sound == null ? 'rest_timer_silent' : 'rest_timer_${sound.name}',
-        sound == null ? 'Таймер отдыха (без звука)' : 'Таймер отдыха: ${sound.label}',
+        sound == null
+            ? 'Таймер отдыха (без звука)'
+            : 'Таймер отдыха: ${sound.label}',
         channelDescription: 'Сигнал об окончании отдыха между подходами',
         importance: Importance.high,
         priority: Priority.high,
@@ -92,10 +94,10 @@ class NotificationService {
       final exactAlarmsGranted =
           await android.requestExactAlarmsPermission() ?? false;
       return exactAlarmsGranted;
-    } catch (e) {
+    } catch (e, stackTrace) {
       _notificationsGranted = false;
-      debugPrint('Разрешение на уведомления: $e');
-      return false;
+      debugPrint('Разрешение на уведомления: $e\n$stackTrace');
+      rethrow;
     }
   }
 
@@ -112,8 +114,10 @@ class NotificationService {
             IOSFlutterLocalNotificationsPlugin
           >();
       return (await ios?.checkPermissions())?.isEnabled;
-    } catch (e) {
-      debugPrint('Не удалось проверить разрешение на уведомления: $e');
+    } catch (e, stackTrace) {
+      debugPrint(
+        'Не удалось проверить разрешение на уведомления: $e\n$stackTrace',
+      );
       return null;
     }
   }
@@ -137,8 +141,8 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         );
       }
-    } catch (e) {
-      debugPrint('Не удалось запланировать напоминания: $e');
+    } catch (e, stackTrace) {
+      debugPrint('Не удалось запланировать напоминания: $e\n$stackTrace');
     }
   }
 
@@ -148,8 +152,8 @@ class NotificationService {
       for (var id = 0; id < _reminderHorizonDays; id++) {
         await _plugin.cancel(id: id);
       }
-    } catch (e) {
-      debugPrint('Не удалось отменить напоминания: $e');
+    } catch (e, stackTrace) {
+      debugPrint('Не удалось отменить напоминания: $e\n$stackTrace');
     }
   }
 
@@ -191,8 +195,8 @@ class NotificationService {
         notificationDetails: _restDetails(sound),
         androidScheduleMode: scheduleMode,
       );
-    } catch (e) {
-      debugPrint('Не удалось запланировать окончание отдыха: $e');
+    } catch (e, stackTrace) {
+      debugPrint('Не удалось запланировать окончание отдыха: $e\n$stackTrace');
     }
   }
 
@@ -200,8 +204,10 @@ class NotificationService {
     try {
       await _init();
       await _plugin.cancel(id: _restTimerId);
-    } catch (e) {
-      debugPrint('Не удалось отменить уведомление таймера отдыха: $e');
+    } catch (e, stackTrace) {
+      debugPrint(
+        'Не удалось отменить уведомление таймера отдыха: $e\n$stackTrace',
+      );
     }
   }
 }

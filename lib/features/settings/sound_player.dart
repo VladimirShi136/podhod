@@ -16,8 +16,15 @@ class SoundPlayer {
   Future<void> play(RestSound sound) =>
       _playAsset('sounds/rest/${sound.resource}.ogg');
 
-  Future<void> playPageTurn() =>
-      _playAsset('sounds/page/page_turn_classic.wav');
+  Future<void> playPageTurn() async {
+    try {
+      await _playAsset('sounds/page/page_turn_classic.wav');
+    } catch (e, stackTrace) {
+      debugPrint(
+        'Не удалось воспроизвести звук перелистывания: $e\n$stackTrace',
+      );
+    }
+  }
 
   Future<void> _playAsset(String assetPath) async {
     final mine = ++_generation;
@@ -38,8 +45,9 @@ class SoundPlayer {
       await _player.stop();
       if (mine != _generation) return; // за это время запустили другой звук
       await _player.play(AssetSource(assetPath));
-    } catch (e) {
-      debugPrint('Не удалось воспроизвести звук: $e');
+    } catch (e, stackTrace) {
+      debugPrint('Не удалось воспроизвести звук: $e\n$stackTrace');
+      rethrow;
     }
   }
 

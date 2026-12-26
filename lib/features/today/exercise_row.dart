@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
@@ -55,7 +58,14 @@ class ExerciseRow extends ConsumerWidget {
               checked: done,
               animate: true,
               onChanged: canToggleSets || done
-                  ? (v) => repo.setExerciseDone(entry.id, v)
+                  ? (v) => unawaited(
+                      runWithErrorFeedback(
+                        context,
+                        action: () => repo.setExerciseDone(entry.id, v),
+                        title: 'Не удалось сохранить упражнение',
+                        message: 'Изменение не сохранено. Попробуйте ещё раз.',
+                      ),
+                    )
                   : null,
             ),
           ),
@@ -118,12 +128,22 @@ class ExerciseRow extends ConsumerWidget {
                                         onTap:
                                             canToggleSets ||
                                                 details.sets[i].done
-                                            ? () => toggleSetWithRest(
-                                                ref,
-                                                details.sets[i],
-                                                day,
-                                                workoutStartedAt:
-                                                    workoutStartedAt,
+                                            ? () => unawaited(
+                                                runWithErrorFeedback(
+                                                  context,
+                                                  action: () =>
+                                                      toggleSetWithRest(
+                                                        ref,
+                                                        details.sets[i],
+                                                        day,
+                                                        workoutStartedAt:
+                                                            workoutStartedAt,
+                                                      ),
+                                                  title: 'Не удалось отметить подход',
+                                                  message:
+                                                      'Изменение не сохранено. '
+                                                      'Попробуйте ещё раз.',
+                                                ),
                                               )
                                             : null,
                                       ),
@@ -142,9 +162,7 @@ class ExerciseRow extends ConsumerWidget {
                   ),
                   const SizedBox(width: AppMetrics.space6),
                   Padding(
-                    padding: const EdgeInsets.only(
-                      right: AppMetrics.space4,
-                    ),
+                    padding: const EdgeInsets.only(right: AppMetrics.space4),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
                         maxWidth: AppMetrics.exerciseSummaryMaxWidth,

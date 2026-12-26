@@ -11,8 +11,10 @@ import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
 import '../../core/widgets/input_dialogs.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/models.dart';
 import '../../notebook/notebook_page_def.dart';
@@ -69,17 +71,60 @@ class _TodayPageState extends ConsumerState<TodayPage>
   @override
   Widget build(BuildContext context) {
     final day = ref.watch(selectedDayProvider);
-    final details = ref.watch(workoutDayProvider).value;
-    final streak = ref.watch(streakProvider);
-    final number = ref.watch(workoutNumberProvider);
-    final repo = ref.read(workoutRepositoryProvider);
-    final workout = details?.workout;
+    final workoutState = ref.watch(workoutDayProvider);
+    final activeDaysState = ref.watch(activeDaysProvider);
+    final completedDaysState = ref.watch(completedWorkoutDaysProvider);
     final todayKey = dayKey(DateTime.now());
     final isToday = day == todayKey;
     final isFuture = day.compareTo(todayKey) > 0;
     final date = parseDayKey(day);
     final pageScrollController = PrimaryScrollController.maybeOf(context);
 
+    final hasLoadError =
+        workoutState.hasError ||
+        activeDaysState.hasError ||
+        completedDaysState.hasError;
+    final isInitiallyLoading =
+        !workoutState.hasValue ||
+        !activeDaysState.hasValue ||
+        !completedDaysState.hasValue;
+    if (hasLoadError || isInitiallyLoading) {
+      return CustomScrollView(
+        controller: pageScrollController,
+        slivers: [
+          const SliverToBoxAdapter(child: SizedBox(height: kLine)),
+          SliverToBoxAdapter(
+            child: PageHeader(
+              title: formatDayTitle(date),
+              wrapTitle: true,
+              showGear: isToday,
+              showBack: !isToday,
+              onBack: isToday
+                  ? null
+                  : () => NotebookScope.of(context).goTo(kCalendarPage),
+            ),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: hasLoadError
+                ? LoadErrorView(
+                    onRetry: () {
+                      ref.invalidate(workoutDayProvider);
+                      ref.invalidate(activeDaysProvider);
+                      ref.invalidate(completedWorkoutDaysProvider);
+                    },
+                  )
+                : const Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
+    }
+
+    final details = workoutState.requireValue;
+    final streak = ref.watch(streakProvider);
+    final number = ref.watch(workoutNumberProvider);
+    final repo = ref.read(workoutRepositoryProvider);
+    final workout = details?.workout;
     final restTimer = ref.watch(restTimerProvider);
     final showRestStopwatch = isToday && restTimer != null;
     if (showRestStopwatch && !_restStopwatchWasVisible) {
@@ -172,11 +217,7 @@ class _TodayPageState extends ConsumerState<TodayPage>
                       details.workout.startedAt != null &&
                       details.exercises.length == 1,
                 ),
-                onDismissed: (_) => unawaited(
-                  ref
-                      .read(workoutRepositoryProvider)
-                      .removeExercise(item.entry.id),
-                ),
+                onDismissed: (_) => unawaited(_deleteExercise(item.entry.id)),
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey('${item.entry.id}-$shouldAnimate-$isRemoving'),
                   tween: Tween(
@@ -230,7 +271,14 @@ class _TodayPageState extends ConsumerState<TodayPage>
               children: [
                 _MoodRow(
                   mood: workout.mood,
-                  onChanged: (m) => repo.setMood(workout.id, m),
+                  onChanged: (m) => unawaited(
+                    runWithErrorFeedback(
+                      context,
+                      action: () => repo.setMood(workout.id, m),
+                      title: 'Не удалось сохранить настроение',
+                      message: 'Изменение не сохранено. Попробуйте ещё раз.',
+                    ),
+                  ),
                 ),
                 const SizedBox(height: kLine),
                 GestureDetector(
@@ -242,9 +290,13 @@ class _TodayPageState extends ConsumerState<TodayPage>
                       initial: workout.note,
                       hint: 'Как прошла тренировка?',
                     );
-                    if (text != null) {
-                      await repo.setNote(workout.id, text.trim());
-                    }
+                    if (text == null || !context.mounted) return;
+                    await runWithErrorFeedback(
+                      context,
+                      action: () => repo.setNote(workout.id, text.trim()),
+                      title: 'Не удалось сохранить заметку',
+                      message: 'Заметка не сохранена. Попробуйте ещё раз.',
+                    );
                   },
                   child: LineSnap(
                     child: Align(
@@ -452,14 +504,23 @@ class _TodayPageState extends ConsumerState<TodayPage>
 
   Future<void> _removeExercise(int entryId) async {
     if (_removingExerciseId == entryId) return;
-    final repo = ref.read(workoutRepositoryProvider);
     setState(() => _removingExerciseId = entryId);
     await Future<void>.delayed(_exerciseRemovalDuration);
     try {
-      await repo.removeExercise(entryId);
+      await _deleteExercise(entryId);
     } finally {
       if (mounted) setState(() => _removingExerciseId = null);
     }
+  }
+
+  Future<void> _deleteExercise(int entryId) async {
+    await runWithErrorFeedback(
+      context,
+      action: () => ref.read(workoutRepositoryProvider).removeExercise(entryId),
+      title: 'Не удалось убрать упражнение',
+      message: 'Изменения не сохранены. Попробуйте ещё раз.',
+      onError: () => ref.invalidate(workoutDayProvider),
+    );
   }
 
   Future<void> _promptAndPickExercises(String day) async {
@@ -548,7 +609,14 @@ class _TodayPageState extends ConsumerState<TodayPage>
     if (workout.startedAt == null) {
       return _todayMainButton(
         label: 'Начать тренировку',
-        onPressed: () => repo.startWorkout(workout.id),
+        onPressed: () => unawaited(
+          runWithErrorFeedback(
+            context,
+            action: () => repo.startWorkout(workout.id),
+            title: 'Не удалось начать тренировку',
+            message: 'Тренировка не начата. Попробуйте ещё раз.',
+          ),
+        ),
       );
     }
     return _todayMainButton(
@@ -564,14 +632,30 @@ class _TodayPageState extends ConsumerState<TodayPage>
             context,
             incompleteSets,
           );
-          if (confirmed != true || !context.mounted) return;
+          if (confirmed != true || !mounted) return;
         }
-        await repo.finishWorkout(workout.id);
-        if (context.mounted) {
+        var finished = false;
+        await runWithErrorFeedback(
+          context,
+          action: () async {
+            await repo.finishWorkout(workout.id);
+            finished = true;
+          },
+          title: 'Не удалось завершить тренировку',
+          message: 'Тренировка не завершена. Попробуйте ещё раз.',
+        );
+        if (finished && mounted) {
           ref.read(restTimerProvider.notifier).stop();
         }
       },
-      onCancel: () => repo.cancelWorkoutStart(workout.id),
+      onCancel: () => unawaited(
+        runWithErrorFeedback(
+          context,
+          action: () => repo.cancelWorkoutStart(workout.id),
+          title: 'Не удалось отменить начало тренировки',
+          message: 'Изменение не сохранено. Попробуйте ещё раз.',
+        ),
+      ),
     );
   }
 

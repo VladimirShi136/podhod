@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../core/widgets/time_picker.dart';
 import '../../notebook/page_header.dart';
 import '../today/rest_timer.dart';
@@ -130,20 +133,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       notifier.setRemindersEnabled(false);
       return;
     }
-    final granted = await ref
-        .read(notificationServiceProvider)
-        .requestPermission();
-    if (!mounted) return;
-    if (granted) {
-      notifier.setRemindersEnabled(true);
-    } else {
-      await _message(
-        'Нет разрешения',
-        'Чтобы получать напоминания, разрешите уведомления для приложения '
-            'в настройках телефона. На Android также разрешите точные '
-            'будильники, чтобы напоминания приходили вовремя.',
-      );
-    }
+    var permissionRequested = false;
+    var granted = false;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        granted = await ref
+            .read(notificationServiceProvider)
+            .requestPermission();
+        permissionRequested = true;
+        if (granted) notifier.setRemindersEnabled(true);
+      },
+      title: 'Не удалось включить напоминания',
+      message:
+          'Не удалось проверить разрешения уведомлений. '
+          'Попробуйте ещё раз.',
+    );
+    if (!mounted || !permissionRequested || granted) return;
+    await _message(
+      'Нет разрешения',
+      'Чтобы получать напоминания, разрешите уведомления для приложения '
+          'в настройках телефона. На Android также разрешите точные '
+          'будильники, чтобы напоминания приходили вовремя.',
+    );
   }
 
   Future<void> _export(ExportFormat format) async {
@@ -157,17 +169,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  void _testSound(RestSound? sound) {
+  Future<void> _testSound(RestSound? sound) async {
     if (sound == null) {
       HapticFeedback.heavyImpact();
     } else {
-      ref.read(soundPlayerProvider).play(sound);
+      await runWithErrorFeedback(
+        context,
+        action: () => ref.read(soundPlayerProvider).play(sound),
+        title: 'Не удалось воспроизвести звук',
+        message: 'Проверьте выбранный звуковой файл и попробуйте ещё раз.',
+      );
     }
   }
 
   void _selectRestSound(RestSound sound) {
     ref.read(settingsProvider.notifier).setRestSound(sound);
-    _testSound(sound);
+    unawaited(_testSound(sound));
   }
 
   Future<void> _restore() async {
@@ -240,9 +257,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
-    if (sure != true) return;
-    await ref.read(exportRepositoryProvider).eraseAll();
-    if (mounted) await _message('Готово', 'Все данные стёрты.');
+    if (sure != true || !mounted) return;
+    setState(() => _exporting = true);
+    var erased = false;
+    try {
+      await runWithErrorFeedback(
+        context,
+        action: () async {
+          await ref.read(exportRepositoryProvider).eraseAll();
+          erased = true;
+        },
+        title: 'Не удалось стереть данные',
+        message: 'Данные не удалены. Попробуйте ещё раз.',
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+    if (erased && mounted) await _message('Готово', 'Все данные стёрты.');
   }
 
   @override
@@ -557,7 +588,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: 'Стереть все данные',
               icon: Icons.delete_outline,
               variant: NotebookButtonVariant.danger,
-              onPressed: _erase,
+              onPressed: _exporting ? null : _erase,
             ),
           ),
           LineText(

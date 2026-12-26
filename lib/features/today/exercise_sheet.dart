@@ -9,8 +9,10 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/widgets/input_dialogs.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
@@ -90,7 +92,20 @@ class ExerciseSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final workoutDetails = ref.watch(workoutDayProvider).value;
+    final workoutState = ref.watch(workoutDayProvider);
+    if (workoutState.hasError) {
+      return SafeArea(
+        child: LoadErrorView(
+          message: 'Не удалось загрузить тренировку.',
+          onRetry: () => ref.invalidate(workoutDayProvider),
+        ),
+      );
+    }
+    if (!workoutState.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final workoutDetails = workoutState.requireValue;
     final details = _find(workoutDetails);
     if (details == null) {
       // упражнение удалено: закрываем лист
@@ -108,13 +123,38 @@ class ExerciseSheet extends ConsumerWidget {
     final isToday = day == dayKey(DateTime.now());
     final workoutStartedAt = workoutDetails?.workout.startedAt;
     final canAddSet = details.sets.length < WorkoutRepository.maxSetCount;
-    final last =
-        ref.watch(lastSetsProvider((details.exercise.id, day))).value ??
-        const <WorkoutSet>[];
-    final best = ref
-        .watch(bestBeforeProvider((details.exercise.id, day)))
-        .value;
-    final bestStr = bestText(best, kind);
+    final lastState = ref.watch(lastSetsProvider((details.exercise.id, day)));
+    final bestState = ref.watch(bestBeforeProvider((details.exercise.id, day)));
+    final Widget history;
+    if (lastState.hasError || bestState.hasError) {
+      history = LoadErrorView(
+        message: 'Не удалось загрузить историю упражнения.',
+        onRetry: () {
+          ref.invalidate(lastSetsProvider((details.exercise.id, day)));
+          ref.invalidate(bestBeforeProvider((details.exercise.id, day)));
+        },
+      );
+    } else if (!lastState.hasValue || !bestState.hasValue) {
+      history = const Padding(
+        padding: EdgeInsets.symmetric(vertical: kLine),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else {
+      final last = lastState.requireValue;
+      final bestStr = bestText(bestState.requireValue, kind);
+      history = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (last.isNotEmpty)
+            LineText(
+              'Прошлый раз: ${setsSummary(last, kind)}',
+              style: AppText.body(16),
+            ),
+          if (bestStr != null)
+            LineText('Рекорд: $bestStr', style: AppText.body(16)),
+        ],
+      );
+    }
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -139,13 +179,7 @@ class ExerciseSheet extends ConsumerWidget {
                 color: AppColors.ink.withValues(alpha: 0.7),
               ),
             ),
-            if (last.isNotEmpty)
-              LineText(
-                'Прошлый раз: ${setsSummary(last, kind)}',
-                style: AppText.body(16),
-              ),
-            if (bestStr != null)
-              LineText('Рекорд: $bestStr', style: AppText.body(16)),
+            history,
             const SizedBox(height: kLine),
             for (var index = 0; index < details.sets.length; index++)
               _SetEditor(
@@ -164,16 +198,24 @@ class ExerciseSheet extends ConsumerWidget {
                         ? '+ подход'
                         : 'Максимум ${WorkoutRepository.maxSetCount} подходов',
                     onPressed: canAddSet
-                        ? () {
-                            final lastSet = details.sets.isEmpty
-                                ? null
-                                : details.sets.last;
-                            repo.addSet(
-                              details.entry.id,
-                              reps: isTime ? null : (lastSet?.reps ?? 10),
-                              seconds: isTime ? (lastSet?.seconds ?? 30) : null,
-                            );
-                          }
+                        ? () => runWithErrorFeedback(
+                            context,
+                            action: () async {
+                              final lastSet = details.sets.isEmpty
+                                  ? null
+                                  : details.sets.last;
+                              await repo.addSet(
+                                details.entry.id,
+                                reps: isTime ? null : (lastSet?.reps ?? 10),
+                                seconds: isTime
+                                    ? (lastSet?.seconds ?? 30)
+                                    : null,
+                              );
+                            },
+                            title: 'Не удалось добавить подход',
+                            message:
+                                'Подход не был сохранён. Попробуйте ещё раз.',
+                          )
                         : null,
                   ),
                 ),
@@ -235,9 +277,14 @@ class _SetEditor extends ConsumerWidget {
 
     Future<void> save(int v) {
       final clamped = v < 1 ? 1 : v;
-      return isTime
-          ? repo.updateSet(set.id, seconds: clamped)
-          : repo.updateSet(set.id, reps: clamped);
+      return runWithErrorFeedback(
+        context,
+        action: () => isTime
+            ? repo.updateSet(set.id, seconds: clamped)
+            : repo.updateSet(set.id, reps: clamped),
+        title: 'Не удалось сохранить подход',
+        message: 'Изменения не сохранены. Попробуйте ещё раз.',
+      );
     }
 
     return SizedBox(
@@ -254,11 +301,16 @@ class _SetEditor extends ConsumerWidget {
                 size: 28,
                 enabled: canToggleSet,
                 onTap: canToggleSet
-                    ? () => toggleSetWithRest(
-                        ref,
-                        set,
-                        day,
-                        workoutStartedAt: workoutStartedAt,
+                    ? () => runWithErrorFeedback(
+                        context,
+                        action: () => toggleSetWithRest(
+                          ref,
+                          set,
+                          day,
+                          workoutStartedAt: workoutStartedAt,
+                        ),
+                        title: 'Не удалось отметить подход',
+                        message: 'Изменение не сохранено. Попробуйте ещё раз.',
                       )
                     : null,
               ),
@@ -305,7 +357,12 @@ class _SetEditor extends ConsumerWidget {
                   NotebookCircleButton(
                     icon: Icons.close,
                     tooltip: 'Удалить подход',
-                    onPressed: () => repo.removeSet(set.id),
+                    onPressed: () => runWithErrorFeedback(
+                      context,
+                      action: () => repo.removeSet(set.id),
+                      title: 'Не удалось удалить подход',
+                      message: 'Подход не был удалён. Попробуйте ещё раз.',
+                    ),
                     color: AppColors.red,
                   ),
                 ],

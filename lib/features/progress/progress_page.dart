@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../notebook/page_header.dart';
@@ -23,7 +24,7 @@ class ProgressPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(progressProvider).value;
+    final data = ref.watch(progressProvider);
     final now = DateTime.now();
 
     return SingleChildScrollView(
@@ -34,39 +35,51 @@ class ProgressPage extends ConsumerWidget {
             title: 'Прогресс',
             subtitle: 'Объём и личные рекорды',
           ),
-          if (data == null)
-            const Padding(
+          data.when(
+            data: (value) => value.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.only(top: kLine),
+                    child: LineText(
+                      'Здесь появятся итоги и рекорды, когда вы отметите '
+                      'первые подходы на странице «Сегодня».',
+                      style: TextStyle(
+                        fontFamily: AppText.bodyFamily,
+                        fontSize: 18,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: kLine),
+                      _Totals(totals: value.totals),
+                      const SizedBox(height: kLine),
+                      LineText('Рекорды', style: AppText.hand(28)),
+                      for (final exercise in value.exercises)
+                        _RecordRow(
+                          progress: exercise,
+                          fresh:
+                              exercise.hasImprovedRecord &&
+                              now
+                                      .difference(parseDayKey(exercise.bestDay))
+                                      .inDays <=
+                                  _freshDays,
+                          onTap: () => showExerciseProgress(
+                            context,
+                            exercise.exerciseId,
+                          ),
+                        ),
+                      const SizedBox(height: kLine),
+                    ],
+                  ),
+            loading: () => const Padding(
               padding: EdgeInsets.only(top: AppMetrics.loadingTopInset),
               child: Center(child: CircularProgressIndicator()),
-            )
-          else if (data.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: kLine),
-              child: LineText(
-                'Здесь появятся итоги и рекорды, когда вы отметите первые '
-                'подходы на странице «Сегодня».',
-                style: TextStyle(
-                  fontFamily: AppText.bodyFamily,
-                  fontSize: 18,
-                  color: AppColors.ink,
-                ),
-              ),
-            )
-          else ...[
-            const SizedBox(height: kLine),
-            _Totals(totals: data.totals),
-            const SizedBox(height: kLine),
-            LineText('Рекорды', style: AppText.hand(28)),
-            for (final e in data.exercises)
-              _RecordRow(
-                progress: e,
-                fresh:
-                    e.hasImprovedRecord &&
-                    now.difference(parseDayKey(e.bestDay)).inDays <= _freshDays,
-                onTap: () => showExerciseProgress(context, e.exerciseId),
-              ),
-            const SizedBox(height: kLine),
-          ],
+            ),
+            error: (error, stackTrace) =>
+                LoadErrorView(onRetry: () => ref.invalidate(progressProvider)),
+          ),
         ],
       ),
     );

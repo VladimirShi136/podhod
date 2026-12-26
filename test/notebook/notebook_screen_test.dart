@@ -67,6 +67,36 @@ void main() {
     expect(find.byType(BookCover), findsNothing);
   });
 
+  testWidgets('ошибка запуска позволяет повторить и открыть тетрадь', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          appInitProvider.overrideWith((ref) async {
+            attempts++;
+            if (attempts == 1) throw StateError('database unavailable');
+          }),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const MaterialApp(home: NotebookScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось открыть данные'), findsOneWidget);
+    expect(find.byType(BookCover), findsOneWidget);
+
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.byType(BookCover), findsNothing);
+    expect(find.byKey(const ValueKey('bookmark-reveal')), findsOneWidget);
+  });
+
   testWidgets('закладки отображаются сразу без обложки', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

@@ -377,7 +377,7 @@ String buildJson(ExportData data, {Map<String, Object?>? settings}) {
     'app': 'podhod',
     'version': 2,
     'exportedAt': data.exportedAt.toIso8601String(),
-    if (settings != null) 'settings': settings,
+    'settings': ?settings,
     'customExercises': [
       for (final e in data.customExercises)
         {

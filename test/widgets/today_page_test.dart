@@ -6,13 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:podhod/core/theme/app_colors.dart';
 import 'package:podhod/core/utils/date_format.dart';
 import 'package:podhod/core/utils/day_key.dart';
+import 'package:podhod/core/widgets/load_error_view.dart';
 import 'package:podhod/core/widgets/notebook_sheet.dart';
 import 'package:podhod/core/widgets/notebook_widgets.dart';
 import 'package:podhod/core/widgets/paper_lines.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
+import 'package:podhod/data/repositories/models.dart';
 import 'package:podhod/data/repositories/workout_repository.dart';
 import 'package:podhod/features/today/exercise_row.dart';
+import 'package:podhod/features/today/exercise_sheet.dart';
 import 'package:podhod/features/today/rest_timer.dart';
 import 'package:podhod/features/today/set_bubble.dart';
 import 'package:podhod/features/today/today_page.dart';
@@ -86,6 +89,8 @@ void main() {
     ValueChanged<int>? onNavigate,
     ScrollController? scrollController,
     RestTimer Function()? restTimerFactory,
+    Stream<WorkoutDetails?> Function()? workoutDayStream,
+    WorkoutRepository Function()? workoutRepositoryFactory,
   }) async {
     final todayPage = scrollController == null
         ? const TodayPage()
@@ -97,6 +102,12 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          if (workoutRepositoryFactory != null)
+            workoutRepositoryProvider.overrideWithValue(
+              workoutRepositoryFactory(),
+            ),
+          if (workoutDayStream != null)
+            workoutDayProvider.overrideWith((ref) => workoutDayStream()),
           if (selectedDay != null)
             selectedDayProvider.overrideWith(
               () => _FixedSelectedDay(selectedDay),
@@ -116,6 +127,181 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('ошибка загрузки тренировки позволяет повторить', (tester) async {
+    var attempts = 0;
+    await pumpTodayPage(
+      tester,
+      workoutDayStream: () {
+        attempts++;
+        if (attempts == 1) {
+          return Stream<WorkoutDetails?>.error(
+            StateError('database unavailable'),
+          );
+        }
+        return Stream.value(null);
+      },
+    );
+
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(find.text('Сегодня'), findsOneWidget);
+  });
+
+  testWidgets('редактор упражнения не закрывается при ошибке загрузки', (
+    tester,
+  ) async {
+    final day = dayKey(DateTime.now().subtract(const Duration(days: 1)));
+    final workoutId = await workouts.ensureWorkout(day);
+    final exercise = (await db.select(db.exercises).get()).first;
+    final entryId = await workouts.addExercise(
+      workoutId: workoutId,
+      exerciseId: exercise.id,
+    );
+    final details = await workouts.getDay(day);
+    var attempts = 0;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          selectedDayProvider.overrideWith(() => _FixedSelectedDay(day)),
+          workoutDayProvider.overrideWith((ref) {
+            attempts++;
+            if (attempts == 1) {
+              return Stream<WorkoutDetails?>.error(
+                StateError('database unavailable'),
+              );
+            }
+            return Stream.value(details);
+          }),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ExerciseSheet(entryId: entryId, day: day),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(find.text(exercise.name), findsOneWidget);
+  });
+
+  testWidgets('ошибка удаления упражнения показывается пользователю', (
+    tester,
+  ) async {
+    final exercise = (await db.select(db.exercises).get()).first;
+    await prepareWorkout(completeSets: false);
+    await pumpTodayPage(
+      tester,
+      workoutRepositoryFactory: () => _FailingRemovalRepository(db),
+    );
+
+    await tester.tap(find.text(exercise.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Убрать из тренировки'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Убрать и сбросить'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось убрать упражнение'), findsOneWidget);
+    expect(
+      find.text('Изменения не сохранены. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ошибка добавления подхода показывается пользователю', (
+    tester,
+  ) async {
+    final day = dayKey(DateTime.now().subtract(const Duration(days: 1)));
+    final workoutId = await workouts.ensureWorkout(day);
+    final exercise = (await db.select(db.exercises).get()).first;
+    final entryId = await workouts.addExercise(
+      workoutId: workoutId,
+      exerciseId: exercise.id,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          workoutRepositoryProvider.overrideWithValue(
+            _FailingAddSetRepository(db),
+          ),
+          selectedDayProvider.overrideWith(() => _FixedSelectedDay(day)),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ExerciseSheet(entryId: entryId, day: day),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ подход'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось добавить подход'), findsOneWidget);
+    expect(
+      find.text('Подход не был сохранён. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ошибка начала тренировки показывается пользователю', (
+    tester,
+  ) async {
+    await prepareWorkout(completeSets: false, started: false);
+    await pumpTodayPage(
+      tester,
+      workoutRepositoryFactory: () => _FailingStartRepository(db),
+    );
+
+    await tester.tap(find.text('Начать тренировку'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось начать тренировку'), findsOneWidget);
+    expect(
+      find.text('Тренировка не начата. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'ошибка завершения не останавливает таймер и видна пользователю',
+    (tester) async {
+      await prepareWorkout(completeSets: false);
+      await pumpTodayPage(
+        tester,
+        restTimerFactory: _TestRestTimer.new,
+        workoutRepositoryFactory: () => _FailingFinishRepository(db),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TodayPage)),
+      );
+      container.read(restTimerProvider.notifier).start(60);
+
+      await tester.tap(find.text('Завершить тренировку'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Завершить'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Не удалось завершить тренировку'), findsOneWidget);
+      expect(container.read(restTimerProvider), isNotNull);
+    },
+  );
 
   testWidgets('предупреждает о невыполненных подходах и дает отменить', (
     tester,
@@ -920,6 +1106,42 @@ class _FixedSelectedDay extends SelectedDay {
 
   @override
   String build() => selectedDay;
+}
+
+class _FailingRemovalRepository extends WorkoutRepository {
+  _FailingRemovalRepository(super.db);
+
+  @override
+  Future<void> removeExercise(int entryId) async {
+    throw StateError('write failed');
+  }
+}
+
+class _FailingAddSetRepository extends WorkoutRepository {
+  _FailingAddSetRepository(super.db);
+
+  @override
+  Future<int> addSet(int entryId, {int? reps, int? seconds}) async {
+    throw StateError('write failed');
+  }
+}
+
+class _FailingStartRepository extends WorkoutRepository {
+  _FailingStartRepository(super.db);
+
+  @override
+  Future<void> startWorkout(int workoutId) async {
+    throw StateError('write failed');
+  }
+}
+
+class _FailingFinishRepository extends WorkoutRepository {
+  _FailingFinishRepository(super.db);
+
+  @override
+  Future<void> finishWorkout(int workoutId) async {
+    throw StateError('write failed');
+  }
 }
 
 class _TestRestTimer extends RestTimer {

@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:podhod/core/theme/app_colors.dart';
 import 'package:podhod/core/theme/app_metrics.dart';
 import 'package:podhod/core/utils/day_key.dart';
+import 'package:podhod/core/widgets/load_error_view.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
 import 'package:podhod/data/repositories/workout_repository.dart';
 import 'package:podhod/features/calendar/calendar_page.dart';
+import 'package:podhod/features/calendar/calendar_providers.dart';
 import 'package:podhod/notebook/notebook_scope.dart';
 
 void main() {
@@ -27,6 +29,45 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  testWidgets('ошибка загрузки календаря позволяет повторить', (tester) async {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month);
+    var attempts = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          monthWorkoutDaysProvider(month).overrideWith((ref) {
+            attempts++;
+            if (attempts == 1) {
+              return Stream<Set<String>>.error(
+                StateError('database unavailable'),
+              );
+            }
+            return Stream.value(<String>{});
+          }),
+        ],
+        child: MaterialApp(
+          home: NotebookScope(
+            goTo: (_) {},
+            goBack: () {},
+            flipCurrentPage: (_) {},
+            child: const Scaffold(body: CalendarPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(find.byTooltip('Предыдущий месяц'), findsOneWidget);
+  });
 
   testWidgets('календарь различает пропуск, запланированный день и сегодня', (
     tester,

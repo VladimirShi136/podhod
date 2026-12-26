@@ -9,6 +9,7 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/enums.dart';
@@ -55,12 +56,24 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
   });
 
   Future<void> _addSelectedToday() async {
-    final workouts = ref.read(workoutRepositoryProvider);
-    final workoutId = await workouts.ensureWorkout(dayKey(DateTime.now()));
-    for (final id in _selected) {
-      await workouts.addExercise(workoutId: workoutId, exerciseId: id);
-    }
-    if (!mounted) return;
+    var added = false;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        final workouts = ref.read(workoutRepositoryProvider);
+        final workoutId = await workouts.ensureWorkout(dayKey(DateTime.now()));
+        for (final id in _selected) {
+          await workouts.addExercise(workoutId: workoutId, exerciseId: id);
+        }
+        added = true;
+      },
+      title: 'Не удалось добавить упражнения',
+      message:
+          'Не все упражнения удалось добавить. Проверьте тренировку и '
+          'повторите попытку.',
+      onError: () => ref.invalidate(workoutDayProvider),
+    );
+    if (!added || !mounted) return;
     Navigator.of(context).pop();
     widget.onAddedToday();
   }
@@ -72,10 +85,17 @@ class _CatalogSheetState extends ConsumerState<CatalogSheet> {
 
   Future<void> _newCustom() async {
     final data = await showCustomExerciseDialog(context);
-    if (data == null) return;
-    await ref
-        .read(exerciseRepositoryProvider)
-        .addCustom(name: data.name, group: data.group, kind: data.kind);
+    if (data == null || !mounted) return;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        await ref
+            .read(exerciseRepositoryProvider)
+            .addCustom(name: data.name, group: data.group, kind: data.kind);
+      },
+      title: 'Не удалось добавить упражнение',
+      message: 'Упражнение не сохранено. Попробуйте ещё раз.',
+    );
   }
 
   @override

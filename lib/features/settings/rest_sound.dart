@@ -1,5 +1,5 @@
 /// Звуки сигнала окончания отдыха. Файлы лежат в
-/// android/app/src/main/res/raw/<resource>.ogg
+/// android/app/src/main/res/raw/`<resource>.ogg`
 enum RestSound {
   bell('rest_bell', 'Колокольчик'),
   gong('rest_gong', 'Гонг'),

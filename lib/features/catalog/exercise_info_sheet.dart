@@ -9,8 +9,10 @@ import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/utils/day_key.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../data/db/database.dart';
 import '../../data/db/enums.dart';
 import '../../data/providers.dart';
@@ -18,6 +20,7 @@ import '../../data/repositories/catalog_repository.dart';
 import '../programs/program_picker.dart';
 import '../progress/progress_logic.dart';
 import '../progress/progress_providers.dart';
+import '../today/today_providers.dart';
 import 'catalog_logic.dart';
 import 'catalog_providers.dart';
 import 'custom_exercise_dialog.dart';
@@ -44,14 +47,43 @@ class ExerciseInfoSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final info = ref.watch(exerciseInfoProvider(exerciseId)).value;
+    final infoState = ref.watch(exerciseInfoProvider(exerciseId));
+    if (infoState.hasError) {
+      return LoadErrorView(
+        message: 'Не удалось загрузить упражнение.',
+        onRetry: () => ref.invalidate(exerciseInfoProvider(exerciseId)),
+      );
+    }
+    if (!infoState.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final info = infoState.requireValue;
     if (info == null) {
-      return const SizedBox(height: AppMetrics.tallPlaceholderHeight);
+      return const Center(child: Text('Упражнение не найдено.'));
     }
 
     final ex = info.exercise;
-    final progress = _progressOf(ref, ex.id);
-    final ready = readyForHarder(progress) && info.harder.isNotEmpty;
+    final progressState = ref.watch(progressProvider);
+    final progress = _progressOf(progressState.value, ex.id);
+    final ready =
+        progressState.hasValue &&
+        !progressState.hasError &&
+        readyForHarder(progress) &&
+        info.harder.isNotEmpty;
+    final Widget stats;
+    if (progressState.hasError) {
+      stats = LoadErrorView(
+        message: 'Не удалось загрузить историю упражнения.',
+        onRetry: () => ref.invalidate(progressProvider),
+      );
+    } else if (!progressState.hasValue) {
+      stats = const Padding(
+        padding: EdgeInsets.symmetric(vertical: kLine),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else {
+      stats = LineText(_statsText(progress), style: AppText.body(17));
+    }
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -76,7 +108,7 @@ class ExerciseInfoSheet extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: kLine),
-              LineText(_statsText(progress), style: AppText.body(17)),
+              stats,
               if (ready) ...[
                 const SizedBox(height: kLine),
                 Sticker(
@@ -153,15 +185,29 @@ class ExerciseInfoSheet extends ConsumerWidget {
                     label: 'В сегодня',
                     variant: NotebookButtonVariant.primary,
                     onPressed: () async {
-                      final workouts = ref.read(workoutRepositoryProvider);
-                      final id = await workouts.ensureWorkout(
-                        dayKey(DateTime.now()),
+                      var added = false;
+                      await runWithErrorFeedback(
+                        context,
+                        action: () async {
+                          final workouts = ref.read(workoutRepositoryProvider);
+                          final id = await workouts.ensureWorkout(
+                            dayKey(DateTime.now()),
+                          );
+                          await workouts.addExercise(
+                            workoutId: id,
+                            exerciseId: ex.id,
+                          );
+                          added = true;
+                        },
+                        title: 'Не удалось добавить упражнение',
+                        message:
+                            'Упражнение не добавлено в тренировку. '
+                            'Попробуйте ещё раз.',
+                        onError: () => ref.invalidate(workoutDayProvider),
                       );
-                      await workouts.addExercise(
-                        workoutId: id,
-                        exerciseId: ex.id,
-                      );
-                      if (context.mounted) Navigator.of(context).pop(true);
+                      if (added && context.mounted) {
+                        Navigator.of(context).pop(true);
+                      }
                     },
                   ),
                 ),
@@ -173,8 +219,7 @@ class ExerciseInfoSheet extends ConsumerWidget {
     );
   }
 
-  ExerciseProgress? _progressOf(WidgetRef ref, int id) {
-    final data = ref.watch(progressProvider).value;
+  ExerciseProgress? _progressOf(ProgressData? data, int id) {
     if (data == null) return null;
     for (final e in data.exercises) {
       if (e.exerciseId == id) return e;
@@ -196,11 +241,21 @@ class ExerciseInfoSheet extends ConsumerWidget {
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Exercise ex) async {
     final data = await showCustomExerciseDialog(context, edit: ex);
-    if (data == null) return;
-    final ok = await ref
-        .read(catalogRepositoryProvider)
-        .updateCustom(ex.id, name: data.name, group: data.group);
-    if (!ok && context.mounted) {
+    if (data == null || !context.mounted) return;
+    bool? updated;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        updated = await ref
+            .read(catalogRepositoryProvider)
+            .updateCustom(ex.id, name: data.name, group: data.group);
+      },
+      title: 'Не удалось изменить упражнение',
+      message: 'Изменения не сохранены. Попробуйте ещё раз.',
+    );
+    final didUpdate = updated;
+    if (!context.mounted || didUpdate == null) return;
+    if (!didUpdate) {
       await _info(
         context,
         'Название занято',
@@ -235,11 +290,17 @@ class ExerciseInfoSheet extends ConsumerWidget {
         ],
       ),
     );
-    if (sure != true) return;
-    final result = await ref
-        .read(catalogRepositoryProvider)
-        .deleteCustom(ex.id);
-    if (!context.mounted) return;
+    if (sure != true || !context.mounted) return;
+    DeleteResult? result;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        result = await ref.read(catalogRepositoryProvider).deleteCustom(ex.id);
+      },
+      title: 'Не удалось удалить упражнение',
+      message: 'Упражнение не удалено. Попробуйте ещё раз.',
+    );
+    if (!context.mounted || result == null) return;
     if (result == DeleteResult.inUse) {
       await _info(
         context,

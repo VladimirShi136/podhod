@@ -248,7 +248,16 @@ class _RestStopwatchOverlayState extends ConsumerState<RestStopwatchOverlay> {
   Future<void> _signal() async {
     // Приложение открыто: звук играем сами, без уведомления в шторке.
     final sound = ref.read(settingsProvider).activeRestSound;
-    if (sound != null) unawaited(ref.read(soundPlayerProvider).play(sound));
+    if (sound != null) {
+      try {
+        await ref.read(soundPlayerProvider).play(sound);
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Не удалось подать звуковой сигнал таймера: '
+          '$error\n$stackTrace',
+        );
+      }
+    }
     for (var i = 0; i < 3; i++) {
       HapticFeedback.heavyImpact();
       await Future<void>.delayed(const Duration(milliseconds: 250));

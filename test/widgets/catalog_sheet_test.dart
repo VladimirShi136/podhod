@@ -8,6 +8,7 @@ import 'package:podhod/core/widgets/notebook_widgets.dart';
 import 'package:podhod/core/widgets/paper_lines.dart';
 import 'package:podhod/data/db/database.dart';
 import 'package:podhod/data/providers.dart';
+import 'package:podhod/data/repositories/workout_repository.dart';
 import 'package:podhod/features/catalog/catalog_sheet.dart';
 
 void main() {
@@ -23,6 +24,48 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  testWidgets('ошибка добавления упражнения в каталоге показывается', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final exercise = (await db.select(db.exercises).get()).first;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          workoutRepositoryProvider.overrideWithValue(
+            _FailingAddExerciseRepository(db),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: CatalogSheet(onAddedToday: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final exerciseName = find.text(exercise.name);
+    await tester.scrollUntilVisible(
+      exerciseName,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(exerciseName);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('В сегодня'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Не удалось добавить упражнение'), findsOneWidget);
+    expect(
+      find.text('Упражнение не добавлено в тренировку. Попробуйте ещё раз.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('каталог выровнен по разметке без строки-подсказки', (
     tester,
@@ -97,4 +140,16 @@ void main() {
       closeTo(tester.getCenter(customExercise).dy, 1),
     );
   });
+}
+
+class _FailingAddExerciseRepository extends WorkoutRepository {
+  _FailingAddExerciseRepository(super.db);
+
+  @override
+  Future<int> addExercise({
+    required int workoutId,
+    required int exerciseId,
+  }) async {
+    throw StateError('write failed');
+  }
 }

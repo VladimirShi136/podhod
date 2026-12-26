@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/input_dialogs.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
+import '../../data/repositories/program_repository.dart';
 import 'programs_providers.dart';
 
 /// Спрашивает, в какую программу добавить упражнения (или создаёт новую),
@@ -14,8 +16,18 @@ Future<String?> addToProgramFlow(
   List<int> exerciseIds,
 ) async {
   final repo = ref.read(programRepositoryProvider);
-  final programs = await repo.watchAll().first;
-  if (!context.mounted) return null;
+  var programs = <ProgramDetails>[];
+  var loaded = false;
+  await runWithErrorFeedback(
+    context,
+    action: () async {
+      programs = await repo.watchAll().first;
+      loaded = true;
+    },
+    title: 'Не удалось загрузить программы',
+    message: 'Список программ недоступен. Попробуйте ещё раз.',
+  );
+  if (!loaded || !context.mounted) return null;
 
   // id существующей программы, -1 — создать новую, null — отмена
   final choice = await showDialog<int>(
@@ -31,15 +43,17 @@ Future<String?> addToProgramFlow(
           ),
         SimpleDialogOption(
           onPressed: () => Navigator.of(ctx).pop(-1),
-          child: Text('+ Новая программа…',
-              style: AppText.body(19, color: AppColors.red)),
+          child: Text(
+            '+ Новая программа…',
+            style: AppText.body(19, color: AppColors.red),
+          ),
         ),
       ],
     ),
   );
   if (choice == null || !context.mounted) return null;
 
-  int programId;
+  late int programId;
   String name;
   if (choice == -1) {
     final typed = await askText(
@@ -47,16 +61,39 @@ Future<String?> addToProgramFlow(
       title: 'Название программы',
       hint: 'Например, «Ноги»',
     );
-    if (typed == null || typed.trim().isEmpty) return null;
+    if (typed == null || typed.trim().isEmpty || !context.mounted) return null;
     name = typed.trim();
-    programId = await repo.create(name);
+    int? createdId;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        createdId = await repo.create(name);
+      },
+      title: 'Не удалось создать программу',
+      message: 'Программа не сохранена. Попробуйте ещё раз.',
+    );
+    final newProgramId = createdId;
+    if (newProgramId == null || !context.mounted) return null;
+    programId = newProgramId;
   } else {
     programId = choice;
     name = programs.firstWhere((p) => p.program.id == choice).program.name;
   }
 
-  for (final id in exerciseIds) {
-    await repo.addExercise(programId, id);
-  }
+  var added = false;
+  await runWithErrorFeedback(
+    context,
+    action: () async {
+      for (final id in exerciseIds) {
+        await repo.addExercise(programId, id);
+      }
+      added = true;
+    },
+    title: 'Не удалось добавить упражнения',
+    message:
+        'Не все упражнения удалось добавить в программу. '
+        'Проверьте программу и повторите попытку.',
+  );
+  if (!added) return null;
   return name;
 }

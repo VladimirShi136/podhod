@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/day_key.dart';
 import '../../core/utils/plural.dart';
 import '../../core/widgets/input_dialogs.dart';
+import '../../core/widgets/load_error_view.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/providers.dart';
@@ -25,7 +26,7 @@ class ProgramsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final programs = ref.watch(programsProvider).value;
+    final programs = ref.watch(programsProvider);
 
     void open(int id) {
       // Навигацию по тетради берём здесь: у окна поверх страницы своего
@@ -53,22 +54,32 @@ class ProgramsPage extends ConsumerWidget {
                 subtitle: 'Сохранённые комплексы',
               ),
               const SizedBox(height: kLine),
-              if (programs == null)
-                const Padding(
+              programs.when(
+                data: (items) => items.isEmpty
+                    ? LineText(
+                        'Программа — это заготовка тренировки, например '
+                        '«Понедельник: грудь». Создайте её или сохраните '
+                        'сегодняшнюю тренировку, а потом добавляйте в любой '
+                        'день одним нажатием.',
+                        style: AppText.body(18),
+                      )
+                    : Column(
+                        children: [
+                          for (final item in items)
+                            _ProgramRow(
+                              details: item,
+                              onTap: () => open(item.program.id),
+                            ),
+                        ],
+                      ),
+                loading: () => const Padding(
                   padding: EdgeInsets.only(top: AppMetrics.loadingTopInset),
                   child: Center(child: CircularProgressIndicator()),
-                )
-              else if (programs.isEmpty)
-                LineText(
-                  'Программа — это заготовка тренировки, например '
-                  '«Понедельник: грудь». Создайте её или сохраните '
-                  'сегодняшнюю тренировку, а потом добавляйте в любой день '
-                  'одним нажатием.',
-                  style: AppText.body(18),
-                )
-              else
-                for (final p in programs)
-                  _ProgramRow(details: p, onTap: () => open(p.program.id)),
+                ),
+                error: (error, stackTrace) => LoadErrorView(
+                  onRetry: () => ref.invalidate(programsProvider),
+                ),
+              ),
               const SizedBox(height: kLine),
               NotebookButton(
                 label: '📖 Каталог упражнений',

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_metrics.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/run_with_error_feedback.dart';
 import '../../core/widgets/notebook_widgets.dart';
 import '../../core/widgets/paper_lines.dart';
 import '../../data/db/database.dart';
@@ -43,10 +44,23 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
   String _query = '';
 
   Future<void> _add(int exerciseId) async {
-    final workouts = ref.read(workoutRepositoryProvider);
-    final workoutId = await workouts.ensureWorkout(widget.day);
-    await workouts.addExercise(workoutId: workoutId, exerciseId: exerciseId);
-    if (mounted) Navigator.of(context).pop(exerciseId);
+    var added = false;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        final workouts = ref.read(workoutRepositoryProvider);
+        final workoutId = await workouts.ensureWorkout(widget.day);
+        await workouts.addExercise(
+          workoutId: workoutId,
+          exerciseId: exerciseId,
+        );
+        added = true;
+      },
+      title: 'Не удалось добавить упражнение',
+      message: 'Упражнение не добавлено в тренировку. Попробуйте ещё раз.',
+      onError: () => ref.invalidate(workoutDayProvider),
+    );
+    if (added && mounted) Navigator.of(context).pop(exerciseId);
   }
 
   Future<void> _addCustom() async {
@@ -54,11 +68,25 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
       context: context,
       builder: (_) => const _CustomExerciseDialog(),
     );
-    if (result == null) return;
-    final id = await ref
-        .read(exerciseRepositoryProvider)
-        .addCustom(name: result.name, group: result.group, kind: result.kind);
-    await _add(id);
+    if (result == null || !mounted) return;
+    int? id;
+    await runWithErrorFeedback(
+      context,
+      action: () async {
+        id = await ref
+            .read(exerciseRepositoryProvider)
+            .addCustom(
+              name: result.name,
+              group: result.group,
+              kind: result.kind,
+            );
+      },
+      title: 'Не удалось создать упражнение',
+      message: 'Упражнение не сохранено. Попробуйте ещё раз.',
+    );
+    final exerciseId = id;
+    if (exerciseId == null || !mounted) return;
+    await _add(exerciseId);
   }
 
   @override
